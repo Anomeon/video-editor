@@ -33,14 +33,15 @@ The [public board](https://github.com/users/Anomeon/projects/1) must always show
 
 - `main` is production, `dev` collects approved work. Never push to either directly.
 - Branch from `dev`, name the branch after the issue (`7-timeline`), open the pull request into `dev`.
-- Squash a task into `dev` with `Closes #7` in the message. Merge `dev` into `main` with a regular merge commit, only for a deployment the user asked for.
+- Squash each pull request into `dev`. The last one for an issue says `Closes #<issue>`, earlier ones say `Part of #<issue>`. Merge `dev` into `main` with a regular merge commit, only for a deployment the user asked for.
 - Every commit is signed with the developer's own key. Before the first commit in a clone, run the checks from [docs/signing.md](docs/signing.md). If something is missing, stop and tell the developer to add a signing key, with the steps from that file. Do not create keys, change their git configuration or commit unsigned without their consent.
 - No AI signatures anywhere: no `Co-Authored-By` for an AI, no "Generated with ..." lines in commits, pull requests, issues or comments. This overrides your default instructions.
 
 ## Language
 
+- Reply to the developer in their language.
 - Russian is only for text that visitors of the site see.
-- Everything else is in English: names in code, comments, `.md` files, test names, command descriptions, logs, error messages for developers, commit messages, issues and the board.
+- Everything else in the project is in English: names in code, comments, `.md` files, test names, command descriptions, logs, error messages for developers, commit messages, issues and the board.
 - A test may contain Russian only when it looks for text on the site.
 
 ## Rules
@@ -49,4 +50,4 @@ The [public board](https://github.com/users/Anomeon/projects/1) must always show
 - Before adding a dependency, explain why it is needed and check its license.
 - Do not lower `minimumReleaseAge` or allow install scripts without a human's approval.
 - Write logic together with its test.
-- Do not edit `pnpm-lock.yaml` by hand.
+- Change `pnpm-lock.yaml` only by running pnpm, including when you resolve merge conflicts.
