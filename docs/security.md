@@ -7,7 +7,7 @@ What we protect, with what, and when. Checked on 2026-12-22.
 | Threat | Protection |
 |---|---|
 | A library is hacked and a malicious version is published | install scripts are off, a 7-day wait, a lockfile |
-| A vulnerability is found in a library | OSV-Scanner, Renovate |
+| A vulnerability is found in a library | OSV-Scanner, Dependabot |
 | A ready-made CI action is hacked | pinning by hash, minimal permissions |
 | A password or key leaks | Betterleaks, secrets are unavailable to pull request checks |
 | Foreign code gets onto the page | CSP, we serve everything ourselves |
@@ -23,7 +23,8 @@ OSV-Scanner finds only known problems. The first and third rows protect against 
 - [x] `minimumReleaseAgeStrict: true`: if no version is old enough, installation fails instead of taking a fresh one.
 - [x] Transitive dependencies come only from the registry, not from links (`blockExoticSubdeps`, on by default).
 - [x] CI runs `pnpm install --frozen-lockfile`.
-- [ ] Renovate proposes updates with the same 7-day wait. It merges nothing itself. The configuration is ready (`renovate.json`); the app still has to be connected on GitHub.
+- [x] Dependabot proposes updates into `dev` with the same 7-day wait. It merges nothing itself. Security fixes skip the wait and target `main`, so we treat them as urgent production fixes, see [board.md](board.md).
+- [ ] Tools in `mise.toml` (Node, pnpm and others) are updated by hand: Dependabot does not support mise.
 
 ## Stage 0: vulnerabilities
 

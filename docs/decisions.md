@@ -175,6 +175,16 @@ If the nearest keyframe is far away, Fast shows how much the start will shift an
 
 **The cost.** Everything in `dev` ships together, so one task cannot be deployed without the others. An urgent fix has to be merged into both branches.
 
+## D-13. Dependency updates with Dependabot
+
+**Status:** accepted on 2026-12-22.
+
+**We:** Dependabot. It is built into GitHub, needs one file and gives no third party access to the repository.
+
+**Alternative.** Renovate also updates `mise.toml`, but it is a separate app from another company with access to the code.
+
+**The cost.** We update the tools in `mise.toml` by hand.
+
 ## Not compared with other products
 
 The choice of axum, SQLite, SSE and mise rests only on common sense so far.
