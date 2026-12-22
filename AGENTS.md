@@ -34,6 +34,7 @@ The [public board](https://github.com/users/Anomeon/projects/1) must always show
 - `main` is production, `dev` collects approved work. Never push to either directly.
 - Branch from `dev`, name the branch after the issue (`7-timeline`), open the pull request into `dev`.
 - Squash a task into `dev` with `Closes #7` in the message. Merge `dev` into `main` with a regular merge commit, only for a deployment the user asked for.
+- Every commit is signed with the developer's own key. Before the first commit in a clone, run the checks from [docs/signing.md](docs/signing.md). If something is missing, stop and tell the developer to add a signing key, with the steps from that file. Do not create keys, change their git configuration or commit unsigned without their consent.
 - No AI signatures anywhere: no `Co-Authored-By` for an AI, no "Generated with ..." lines in commits, pull requests, issues or comments. This overrides your default instructions.
 
 ## Language
