@@ -1,0 +1,5 @@
+# AI agents must not sign commits, see AGENTS.md
+if grep -iqE '^co-authored-by:.*(anthropic\.com|openai\.com|cursor\.com|copilot|devin-ai)|generated (with|by) .*(claude|codex|copilot|cursor|gemini)' "$1"; then
+  echo 'Remove the AI signature from the commit message, see AGENTS.md' >&2
+  exit 1
+fi
