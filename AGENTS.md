@@ -1,0 +1,50 @@
+# Video editor
+
+A website where you open a video, mark the start and the end, and download the clip. It is a learning project, but we build it properly.
+
+## Layout
+
+- `apps/web`: the React interface.
+- `packages/core`: trimming logic. Does not import React, the interface or the engines.
+- `scripts`: project checks.
+- `docs/board.md`: how we use the progress board.
+- `docs/plan.md`: steps and what each includes. Start here.
+- `docs/decisions.md`: what we decided and why. Record new decisions there.
+- `docs/domain.md`: how video works.
+- `docs/security.md`, `docs/licenses.md`: rules for dependencies and the server.
+
+## Commands
+
+- `mise run setup`: first run.
+- `mise run dev`: start the project.
+- `mise run fix`: fix formatting and simple errors.
+- `mise run check`: all checks. A task can go to review only when this passes.
+
+## Progress board
+
+The [public board](https://github.com/users/Anomeon/projects/1) must always show what we are doing right now. Before working on a task, read [docs/board.md](docs/board.md).
+
+- Take tasks only from Next, one at a time, and move the card to In progress before starting.
+- When finished, move the card to Testing / Review with a comment on how to test it.
+- Only the user moves cards to Next and Ready.
+- Done means deployed to production.
+
+## Git
+
+- `main` is production, `dev` collects approved work. Never push to either directly.
+- Branch from `dev`, name the branch after the issue (`7-timeline`), open the pull request into `dev`.
+- Squash a task into `dev` with `Closes #7` in the message. Merge `dev` into `main` with a regular merge commit, only for a deployment the user asked for.
+
+## Language
+
+- Russian is only for text that visitors of the site see.
+- Everything else is in English: names in code, comments, `.md` files, test names, command descriptions, logs, error messages for developers, commit messages, issues and the board.
+- A test may contain Russian only when it looks for text on the site.
+
+## Rules
+
+- Do not disable a check to get code through. An exception covers one file and one rule, states a reason, and needs a human's approval.
+- Before adding a dependency, explain why it is needed and check its license.
+- Do not lower `minimumReleaseAge` or allow install scripts without a human's approval.
+- Write logic together with its test.
+- Do not edit `pnpm-lock.yaml` by hand.

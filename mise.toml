@@ -1,0 +1,66 @@
+# Tool versions and commands. The same locally and in CI.
+[tools]
+node = "26.15.1"
+pnpm = "12.29.0"
+osv-scanner = "2.8.0"
+betterleaks = "2.0.3"
+jactionlint = "2.7.2"
+shellcheck = "0.11.0"
+
+[env]
+_.path = ["node_modules/.bin"]
+
+[tasks.setup]
+description = "First run: dependencies and the git hook"
+run = ["pnpm install --frozen-lockfile", "vp hooks enable"]
+
+[tasks.dev]
+description = "Start the project"
+run = "vp -C apps/web dev"
+
+[tasks.fix]
+description = "Fix formatting and simple errors"
+run = "vp check --fix"
+
+[tasks.check]
+description = "All checks, the same ones CI runs"
+depends = ["check:*"]
+
+[tasks."check:code"]
+description = "Formatting, suspicious code, types, package boundaries"
+run = "vp check --deny-warnings --continue-on-error"
+
+[tasks."check:unit"]
+description = "Logic tests"
+run = "vp test run"
+
+[tasks."check:e2e"]
+description = "Build and scenarios in Chrome"
+run = "playwright test"
+
+[tasks."check:unused"]
+description = "Unused files, exports and dependencies"
+run = "knip"
+
+[tasks."check:secrets"]
+description = "Accidentally saved passwords and keys"
+run = [
+  "git ls-files -z --cached --others --exclude-standard | xargs -0 betterleaks fs --redact",
+  "if git rev-parse -q --verify HEAD >/dev/null; then betterleaks git . --redact; fi",
+]
+
+[tasks."check:vulnerabilities"]
+description = "Serious vulnerabilities in what ships to the site"
+run = "node scripts/check-vulnerabilities.ts"
+
+[tasks."audit"]
+description = "All known vulnerabilities, including development tools"
+run = "node scripts/check-vulnerabilities.ts --all"
+
+[tasks."check:ci"]
+description = "GitHub Actions configuration"
+run = "jactionlint"
+
+[tasks."pre-commit"]
+description = "Quick checks before a commit, run by the git hook"
+run = ["vp staged", "git diff --cached --unified=0 | betterleaks stdin --redact"]

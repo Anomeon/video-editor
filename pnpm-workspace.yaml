@@ -1,0 +1,15 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Security, see docs/security.md
+minimumReleaseAge: 10080 # 7 days in minutes
+minimumReleaseAgeStrict: true
+blockExoticSubdeps: true
+strictDepBuilds: true
+
+# Vite+ bundles its own Vite and Vitest, and every package must use those.
+# When updating vite-plus, compare with `pnpm exec vp toolchain`.
+overrides:
+  vite@*: npm:@voidzero-dev/vite-plus-core@8.4.2000
+  vitest@*: 5.1.2

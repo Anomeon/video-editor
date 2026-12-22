@@ -1,0 +1,180 @@
+# Decisions
+
+What we decided, how others do it, and why we do the same or something different.
+Statuses: `proposed` → `accepted` → `replaced by D-N`. We do not delete old decisions.
+
+Sources were reviewed on 2026-12-22.
+
+## What we compared with
+
+| Product | What it is | Where it exports | How it trims |
+|---|---|---|---|
+| [LosslessCut](https://github.com/mifi/lossless-cut) | desktop, a GUI for ffmpeg | locally, ffmpeg | without re-encoding; smart cut is experimental |
+| [Kapwing](https://www.kapwing.com/blog/how-we-built-it-scaling-to-100k-projects-a-day/) | cloud editor | mostly the server, ffmpeg (as of 2021) | trimming is a step in the server pipeline |
+| [Clipchamp](https://www.w3.org/2021/03/media-production-workshop/talks/soeren-balko-clipchamp-webcodecs.html) | web editor | browser: ffmpeg in WASM + WebCodecs (as of 2021) | not researched |
+| [OpenCut classic](https://github.com/OpenCut-app/opencut-classic) | open source, a CapCut alternative | browser: canvas + Mediabunny | renders the scene again |
+| [Omniclip](https://github.com/omni-media/omniclip) | open source | browser, WebCodecs | not researched |
+| [Mux](https://mux.com/docs/guides/intro-to-clips) | video API | server | two modes: instant by segments, and precise with re-encoding |
+
+## D-1. Export on the server: Rust + ffmpeg
+
+**Status:** replaced by D-9.
+
+**What others do.** Approaches differ.
+- Kapwing processes on the server: more cores, and one known environment instead of countless browsers and devices. They name price as the main drawback; for small jobs, transferring the file can cancel out the gain.
+- Clipchamp, OpenCut classic and Omniclip process in the browser: the file stays on the device and there is no server rendering to pay for.
+
+**We:** like Kapwing.
+- Rust + ffmpeg were given as the project stack.
+- One ffmpeg version gives reproducible results and simple tests.
+
+**The cost.** Upload, storage, CPU, privacy. Trimming one file is exactly the kind of small job where the browser is strong.
+
+**When to reconsider.** If privacy, free hosting or an instant result matters more, the browser is better.
+
+## D-2. Two trimming modes: Precise and Fast
+
+**Status:** accepted on 2026-12-22.
+
+**What others do.**
+- LosslessCut (an app) copies compressed data without re-encoding: fast and lossless. You can only start at a keyframe, so keyframes are shown as lines on the timeline and you can jump between them.
+- Mux (a service) offers a fast imprecise mode and a precise one with re-encoding.
+- Smart cut (a method, not a product) re-encodes only the beginning up to the nearest keyframe and copies the rest. In LosslessCut it is experimental: [it does not work for every file](https://github.com/mifi/lossless-cut/issues/126).
+
+**We:** both modes in the first version, with a switch in the interface. Precise comes first, Fast right after it.
+
+| | Precise | Fast |
+|---|---|---|
+| Start | any frame | snaps to a keyframe |
+| End | any frame | almost free, within a few frames |
+| Keyframes on the timeline | hidden | shown as lines |
+| Export | re-encode | copy |
+
+If the nearest keyframe is far away, Fast shows how much the start will shift and suggests Precise.
+
+**Why.** The imprecision of Fast is visible before export, and the user chooses. Fast alone is not enough: in some files keyframes are 5–10 seconds apart.
+
+**The cost.** Two export paths and tests for both. We need a keyframe list, which Mediabunny reads in the browser.
+
+**Later.** Smart cut is not in the first version. We return to it if two modes are not enough.
+
+## D-3. Preview with `<video>`, no canvas
+
+**Status:** proposed.
+
+**What others do.**
+- LosslessCut uses Chromium's regular HTML5 player.
+- Kapwing moved to [WebCodecs](https://web.dev/case-studies/kapwing), and OpenCut classic draws on a canvas: they need many layers, effects and smooth transitions.
+
+**We:** like LosslessCut. We have one file and no layers.
+
+**When to reconsider.** Joining clips, overlays, effects. A canvas just for the timeline (thumbnails, waveform) may come earlier.
+
+## D-4. Show the local file without uploading anything
+
+**Status:** proposed.
+
+**What others do.** Kapwing stores media in IndexedDB: more than 90% of media requests are served locally.
+
+**We:** the same idea, but simpler. The player opens the chosen file from disk. The file goes to the server only if the server engine is selected and export is pressed. IndexedDB is unnecessary until we have saved projects.
+
+**The cost.** After a page reload the file must be chosen again.
+
+## D-5. Input is MP4 with H.264/AAC only
+
+**Status:** proposed.
+
+**What others do.** Kapwing accepts almost everything, makes a light copy for preview and exports from the original. They say ingesting files takes a disproportionate amount of development.
+
+**We:** differently. We inspect the file in the browser and refuse clearly. Engines may support more, but we only promise MP4 (H.264/AAC).
+
+**The cost.** Some iPhone videos (HEVC) will not be accepted. This is the first candidate for extension, using the same method: a copy for preview, export from the original.
+
+## D-6. ffmpeg as a separate process with a pinned version
+
+**Status:** proposed, applies to the server engine.
+
+**What others do.** LosslessCut supports [only its own ffmpeg version](https://github.com/mifi/lossless-cut/blob/master/AGENTS.md) and keeps no code for older ones. Kapwing runs processing in Docker.
+
+**We:** the same, one version in a Docker image. A separate process is easier to cancel and to limit in time, and we survive its crashes.
+
+## D-7. One machine and our own queue
+
+**Status:** proposed, applies to the server engine.
+
+**What others do.** Kapwing has autoscaled clusters: standard, premium, GPU, canary. That is an answer to 100 thousand projects a day.
+
+**We:** differently. One server, a limit on concurrent exports, jobs in SQLite.
+
+**When to reconsider.** The queue regularly waits longer than the export itself takes.
+
+## D-8. No Rust logic in the browser
+
+**Status:** accepted on 2026-12-22.
+
+**What others do.** OpenCut moves shared logic into Rust and WASM because it builds both web and desktop.
+
+**We:** differently. We have one client and little logic, and TypeScript calls ffmpeg.wasm directly. Rust is needed only in the server engine. The only shared part will be API types generated from Rust.
+
+## D-9. Three interchangeable engines instead of one
+
+**Status:** accepted on 2026-12-22. Replaces D-1.
+
+**What others do.** We found no user-facing engine choice in the editors we studied. Usually one path is chosen: the browser (Clipchamp, OpenCut classic, Omniclip) or the server (Kapwing).
+
+**We:** differently. Mediabunny, ffmpeg.wasm and a Rust + ffmpeg server sit behind one `TrimEngine` interface, and you can switch between them.
+
+| Engine | Strength | Weakness |
+|---|---|---|
+| Mediabunny | the browser's own encoder, the file stays on the computer | depends on the browser; copying from the middle of a file needs testing |
+| ffmpeg.wasm | many formats, the file stays on the computer | slow encoding: [in the authors' benchmark](https://github.com/ffmpegwasm/ffmpeg.wasm/blob/main/apps/website/docs/performance.md) of an older version, 12–25 times slower than native ffmpeg |
+| Rust + ffmpeg | native ffmpeg, one known environment | upload, storage, paying for a server |
+
+**Why.** We want to compare approaches on real videos instead of arguing about them. It also leaves room for Rust.
+
+**The cost.** Three implementations to maintain, so they share the same tests.
+
+**When to reconsider.** If an engine loses everywhere, we remove it.
+
+## D-10. The project is open source for now
+
+**Status:** openness accepted on 2026-12-22. The specific license (GPL-3.0-or-later) is proposed, and the choice is postponed.
+
+**What others do.** OpenCut and Omniclip use MIT, LosslessCut uses GPL-2.0.
+
+**Proposal:** GPL-3.0-or-later. The ready-made ffmpeg.wasm build is GPL-2.0-or-later, which is compatible. Version 3 rather than 2 because Apache-2.0 libraries are compatible with it too.
+
+**The cost.** Others can use the code only on GPL terms.
+
+**If we want to close it.** An author can relicense their own code, but published versions stay open. Other people's code needs their consent, so we should revisit this before accepting outside contributions. For ffmpeg.wasm, see [licenses.md](licenses.md).
+
+## D-11. Tools: pnpm, React, Vite+, Playwright
+
+**Status:** accepted on 2026-12-22.
+
+| Job | We use | Why not something else |
+|---|---|---|
+| Dependencies | pnpm | npm is less strict: you can use someone else's dependency by accident |
+| Interface | React | Solid updates the page faster, but version 2.0 came out in November 2026 and examples are few. The choice does not affect trimming speed |
+| Toolset | Vite+ | it contains the same Vite, Vitest, Oxlint and oxfmt, but with one configuration file |
+| Build | Vite | Next.js is designed around a server, Webpack needs more configuration, Rsbuild is close but offers no gain |
+| Logic tests | Vitest | Jest would need configuration separate from Vite |
+| Browser tests | Playwright with regular Chrome | the bundled Chromium [does not support every video format](https://github.com/microsoft/playwright/blob/main/docs/src/browsers.md) |
+
+**Where things are heading.** npm downloads per month, November 2025 → November 2026: Vite 163 → 1167 million, Webpack 141 → 313; Vitest 75 → 784, Jest 141 → 257; pnpm 146 → 1435. Almost everything grew, so we look at the ratios.
+
+**What we dropped during setup.** hk: Vite+ handles the git hook itself. dependency-cruiser: an Oxlint rule checks package boundaries.
+
+## D-12. Branches: `main` and `dev`
+
+**Status:** accepted on 2026-12-22.
+
+**We:** `main` is production, `dev` collects approved tasks, each task has its own branch. The rules are in [board.md](board.md).
+
+**Alternative.** A single `main` with releases started by hand. It is simpler, but it does not show at a glance what is approved and what is already live.
+
+**The cost.** Everything in `dev` ships together, so one task cannot be deployed without the others. An urgent fix has to be merged into both branches.
+
+## Not compared with other products
+
+The choice of axum, SQLite, SSE and mise rests only on common sense so far.
