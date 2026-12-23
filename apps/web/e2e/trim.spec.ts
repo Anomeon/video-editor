@@ -8,7 +8,7 @@ const FPS = 25;
 const fixture = (name: string) =>
   fileURLToPath(new URL(`../../../fixtures/${name}`, import.meta.url));
 
-type Job = { name: string; mode: 'Precise' | 'Fast'; start: string; end: string };
+type Job = { name: string; mode: 'Precise' | 'Hybrid' | 'Fast'; start: string; end: string };
 
 async function trim(page: Page, { name, mode, start, end }: Job) {
   await page.goto('/');
@@ -101,6 +101,23 @@ for (const name of ['frames.mp4', 'frames.webm']) {
     expectBeeps(seen.beeps, [0.6, 1.6, 2.6, 3.6, 4.6]);
   });
 
+  test(`Hybrid joins ${extension} at the keyframe and copies the rest`, async ({ page }) => {
+    const clip = await trim(page, { name, mode: 'Hybrid', start: '5.4', end: '14.6' });
+    // Around the join at frame 200, then back and forward again, as a viewer would jump.
+    const frames = [135, 136, 199, 200, 201, 300, 364, 150, 320];
+    const seen = await look(
+      page,
+      clip.bytes,
+      frames.map((frame) => middleOf(frame - 135)),
+    );
+    const source = await look(page, await readFile(fixture(name)), frames.map(middleOf));
+    expect(seen.frames.map(({ number }) => number)).toEqual(frames);
+    const copied = (_: unknown, index: number) => frames[index]! >= 200;
+    expect(seen.frames.filter(copied)).toEqual(source.frames.filter(copied));
+    expect(seen.duration).toBeCloseTo(9.2, 1);
+    expectBeeps(seen.beeps, [0.6, 1.6, 2.6, 3.6, 4.6, 5.6, 6.6, 7.6, 8.6]);
+  });
+
   test(`Fast copies ${extension} between keyframes without changing the picture`, async ({
     page,
   }) => {
@@ -120,14 +137,29 @@ for (const name of ['frames.mp4', 'frames.webm']) {
   });
 }
 
-for (const mode of ['Precise', 'Fast'] as const) {
+for (const mode of ['Precise', 'Hybrid', 'Fast'] as const) {
+  // Hybrid starts between keyframes, so that there is a join.
+  const [start, first] = mode === 'Hybrid' ? ['5', 125] : ['4', 100];
   test(`${mode} keeps a phone video upright and does not invent sound`, async ({ page }) => {
-    const clip = await trim(page, { name: 'rotated-silent.mp4', mode, start: '4', end: '8' });
-    const seen = await look(page, clip.bytes, [0, 99].map(middleOf));
+    const clip = await trim(page, { name: 'rotated-silent.mp4', mode, start, end: '12' });
+    const last = 299 - first;
+    const seen = await look(page, clip.bytes, [0, last].map(middleOf));
     expect(seen).toMatchObject({ width: 180, height: 320, hasSound: false });
-    expect(seen.frames.map(({ number }) => number)).toEqual([100, 199]);
+    expect(seen.frames.map(({ number }) => number)).toEqual([first, 299]);
   });
 }
+
+test('Hybrid refuses a file where the join would be visible, and Precise still works', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByLabel('Video file').setInputFiles(fixture('full-range.webm'));
+  await page.getByRole('button', { name: 'Hybrid', exact: true }).click();
+  await page.getByRole('button', { name: /^Trim \d/ }).click();
+  await expect(page.getByRole('alert')).toContainText('cannot be copied in part');
+  await page.getByRole('button', { name: 'Trim precisely' }).click();
+  await expect(page.getByText('Clip ready')).toBeVisible();
+});
 
 function expectBeeps(heard: number[], expected: number[]) {
   expect(heard).toHaveLength(expected.length);

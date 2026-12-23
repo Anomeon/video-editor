@@ -23,6 +23,8 @@ export type RefusalReason =
   | 'unreadable'
   /** Fast: the picture or the sound cannot be copied as it is. */
   | 'cannot-copy'
+  /** Hybrid: a copied part of this file cannot be joined with a re-encoded one. */
+  | 'cannot-join'
   /** Precise: this browser cannot decode or encode the picture or the sound. */
   | 'cannot-encode';
 

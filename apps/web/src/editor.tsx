@@ -334,6 +334,7 @@ export function Editor({ video, notice, onOpen }: Props) {
                   onEdge={setEdge}
                   onTakeEdge={(edge) => setEdge(edge, time)}
                   onPreview={() => togglePlay('clip')}
+                  keyframes={video.keyframes}
                   onMode={chooseMode}
                   onCut={() => void cut(mode)}
                 />

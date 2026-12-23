@@ -26,8 +26,12 @@ export const en = {
 
   mode: 'Mode',
   precise: 'Precise',
+  hybrid: 'Hybrid',
   fast: 'Fast',
   preciseHint: 'Exactly at your marks, but slower',
+  hybridHint: (time: string) => `Exactly at the marks, re-encodes only the first ${time}`,
+  hybridNoneHint: 'Exactly at the marks, almost everything is copied',
+  hybridAllHint: 'Nothing to copy in this clip, all of it will be re-encoded',
   fastHint: 'No quality loss, but cuts only at certain points',
   moved: 'Moved:',
   movedStart: (time: string, earlier: boolean) => `start ${time} ${earlier ? 'earlier' : 'later'}`,
@@ -41,6 +45,7 @@ export const en = {
   failures: {
     unreadable: 'The file cannot be read. It may have been moved or changed.',
     'cannot-copy': 'This file cannot be copied without re-encoding, try Precise.',
+    'cannot-join': 'This file cannot be copied in part, try Precise.',
     'cannot-encode': 'This browser cannot re-encode this file.',
     unexpected: 'Something went wrong on the way.',
   },

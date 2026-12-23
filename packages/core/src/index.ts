@@ -4,3 +4,4 @@ export { snapToKeyframe } from './snap-to-keyframe.ts';
 export { formatTime, parseTime } from './time.ts';
 export { TrimRefusal } from './trim-engine.ts';
 export type { RefusalReason, TrimEngine, TrimRequest, TrimResult } from './trim-engine.ts';
+export { planCopy, reencodedStart } from './plan-copy.ts';

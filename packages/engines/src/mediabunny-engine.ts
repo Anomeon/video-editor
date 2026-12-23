@@ -10,6 +10,7 @@ import {
   type ConversionOptions,
   type InputVideoTrack,
 } from 'mediabunny';
+import { join } from './join.ts';
 import { withVideo } from './open-input.ts';
 
 /** Trims in the browser with its own decoder and encoder. The file never leaves the computer. */
@@ -23,7 +24,29 @@ export const mediabunnyEngine: TrimEngine = {
         format: isWebm ? new WebMOutputFormat() : new Mp4OutputFormat({ fastStart: 'in-memory' }),
         target,
       });
-      const cut = mode === 'fast' ? copy(clip, isWebm) : await reencode(clip, video);
+      const result = () => {
+        signal.throwIfAborted();
+        if (!target.buffer) throw new Error('Mediabunny finished without a file');
+        return {
+          file: new Blob([target.buffer], { type: isWebm ? 'video/webm' : 'video/mp4' }),
+          extension: isWebm ? ('webm' as const) : ('mp4' as const),
+        };
+      };
+
+      if (mode === 'hybrid') {
+        const exact = await toFrames(clip, video);
+        try {
+          const job = { input, video, output, clip: exact, isWebm, signal, onProgress };
+          if (await join(job)) return result();
+        } catch (error) {
+          await output.cancel();
+          throw error;
+        }
+        // No keyframe inside the clip, so there is nothing to copy. Re-encode all of it.
+      }
+
+      const cut: Cut =
+        mode === 'fast' ? copy(clip, isWebm) : { trim: await toFrames(clip, video), copy: false };
       const conversion = await Conversion.init({ input, output, tracks: 'primary', ...cut });
       // A discarded track means a clip without picture or sound.
       if (!conversion.isValid || conversion.discardedTracks.length > 0) {
@@ -39,12 +62,7 @@ export const mediabunnyEngine: TrimEngine = {
       } finally {
         signal.removeEventListener('abort', cancel);
       }
-      signal.throwIfAborted();
-      if (!target.buffer) throw new Error('Mediabunny finished without a file');
-      return {
-        file: new Blob([target.buffer], { type: isWebm ? 'video/webm' : 'video/mp4' }),
-        extension: isWebm ? 'webm' : 'mp4',
-      };
+      return result();
     }),
 };
 
@@ -69,16 +87,13 @@ function copy({ start, end }: Range, isWebm: boolean): Cut {
 }
 
 /** Starts with the frame the player shows at the start mark and ends before the one at the end mark. */
-async function reencode({ start, end }: Range, video: InputVideoTrack): Promise<Cut> {
+async function toFrames({ start, end }: Range, video: InputVideoTrack): Promise<Range> {
   const sink = new EncodedPacketSink(video);
   const frameAt = async (time: number) =>
     (await sink.getPacket(time + INSIDE_FRAME, { metadataOnly: true }))?.timestamp ?? time;
   const videoEnd = await video.computeDuration();
   return {
-    trim: {
-      start: await frameAt(start),
-      end: end < videoEnd - INSIDE_FRAME ? await frameAt(end) : end,
-    },
-    copy: false,
+    start: await frameAt(start),
+    end: end < videoEnd - INSIDE_FRAME ? await frameAt(end) : end,
   };
 }
