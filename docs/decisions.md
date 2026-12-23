@@ -126,7 +126,7 @@ If the nearest keyframe is far away, Fast shows how much the start will shift an
 
 | Engine | Strength | Weakness |
 |---|---|---|
-| Mediabunny | the browser's own encoder, the file stays on the computer | depends on the browser; copying from the middle of a file needs testing |
+| Mediabunny | the browser's own encoder, the file stays on the computer | depends on the browser; keeps the whole result in memory |
 | ffmpeg.wasm | many formats, the file stays on the computer | slow encoding: [in the authors' benchmark](https://github.com/ffmpegwasm/ffmpeg.wasm/blob/main/apps/website/docs/performance.md) of an older version, 12–25 times slower than native ffmpeg |
 | Rust + ffmpeg | native ffmpeg, one known environment | upload, storage, paying for a server |
 
@@ -204,6 +204,20 @@ If the nearest keyframe is far away, Fast shows how much the start will shift an
 **Alternative.** A library such as i18next. It adds plural rules, loading languages on demand and tools for translators. We have about 60 short texts and two languages, so we would not use any of that yet.
 
 **When to reconsider.** A third language, texts with plurals, or a translator who does not work with code.
+
+## D-16. How the Mediabunny engine cuts
+
+**Status:** accepted on 2026-12-23.
+
+- **Same container as the source.** WebM stays WebM, everything else becomes MP4. Fast can then copy the data as it is.
+- **The frame at the mark.** Files round frame times, so an exact time may belong to the previous frame. The player and the engine both look 1 ms past the mark (`INSIDE_FRAME`) and always agree on the frame.
+- **Sound in Fast.** It is cut in blocks of about 20 ms that do not match the frames. In MP4 we keep the incomplete blocks: the start is hidden by the file format, and the clip may have up to 20 ms of extra sound at the end. WebM cannot hide it, so there we drop them.
+- **No silent losses.** If the main picture or sound cannot be processed, the engine refuses. Additional tracks, such as a second language, are not kept.
+- **The clip ends where the picture ends.** If the sound is longer, its tail is not included.
+
+**The cost.** The result is collected in memory. A 305 MB clip was fine, larger ones were not tested.
+
+**When to reconsider.** If large results fail, write them to disk part by part, which Mediabunny supports.
 
 ## Not compared with other products
 

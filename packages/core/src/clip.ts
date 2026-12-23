@@ -9,6 +9,11 @@ export type Range = { start: number; end: number };
 export type VideoInfo = { duration: number; fps: number; keyframes: readonly number[] };
 
 export const MIN_CLIP = 0.4;
+/**
+ * Files round frame times, often to a millisecond, so the exact start of a frame may still belong
+ * to the previous one. The player and the engines all look this far past a mark to get the same frame.
+ */
+export const INSIDE_FRAME = 0.001;
 /** Times closer than this are the same place. Shorter than a frame. */
 const SAME = 0.01;
 

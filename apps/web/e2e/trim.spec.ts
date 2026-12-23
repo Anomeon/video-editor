@@ -1,0 +1,138 @@
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { expect, test, type Page } from '@playwright/test';
+
+// Trims real files, downloads the clip and looks inside with the browser's own player,
+// not with the library that made it. See fixtures/README.md for what is in the videos.
+const FPS = 25;
+const fixture = (name: string) =>
+  fileURLToPath(new URL(`../../../fixtures/${name}`, import.meta.url));
+
+type Job = { name: string; mode: 'Precise' | 'Fast'; start: string; end: string };
+
+async function trim(page: Page, { name, mode, start, end }: Job) {
+  await page.goto('/');
+  await page.getByLabel('Video file').setInputFiles(fixture(name));
+  const from = page.getByRole('textbox', { name: 'Start' });
+  const to = page.getByRole('textbox', { name: 'End' });
+  await to.fill(end);
+  await to.press('Enter');
+  await from.fill(start);
+  await from.press('Enter');
+  await page.getByRole('button', { name: mode, exact: true }).click();
+  await page.getByRole('button', { name: /^Trim \d/ }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download' }).click();
+  const file = await download;
+  return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
+}
+
+/** Plays the file in the page and reads the frame numbers and the beeps out of it. */
+async function look(page: Page, bytes: Buffer, times: number[]) {
+  return page.evaluate(
+    async ({ base64, at }) => {
+      const data = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+      const player = document.createElement('video');
+      player.muted = true;
+      player.src = URL.createObjectURL(new Blob([data]));
+      await new Promise((resolve, reject) => {
+        player.addEventListener('loadeddata', resolve, { once: true });
+        player.addEventListener('error', reject, { once: true });
+      });
+      const { videoWidth: width, videoHeight: height, duration } = player;
+      const canvas = new OffscreenCanvas(width, height);
+      const context = canvas.getContext('2d', { willReadFrequently: true })!;
+      const upright = height > width;
+      const frames: { number: number; picture: string }[] = [];
+      const read = async (time: number) => {
+        const ready = new Promise((resolve) => {
+          player.addEventListener('seeked', resolve, { once: true });
+        });
+        player.currentTime = time;
+        await ready;
+        context.drawImage(player, 0, 0);
+        // Ten squares, white is 1. In the rotated video they run down the left side.
+        let number = 0;
+        for (let bit = 0; bit < 10; bit++) {
+          const along = bit * 32 + 16;
+          const [x, y] = upright ? [20, along] : [along, 160];
+          number = number * 2 + (context.getImageData(x, y, 1, 1).data[0]! > 128 ? 1 : 0);
+        }
+        const pixels = context.getImageData(0, 0, width, height).data;
+        const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', pixels));
+        frames.push({ number, picture: hash.toString() });
+      };
+      await at.reduce((previous, time) => previous.then(() => read(time)), Promise.resolve());
+
+      // A beep starts every whole second of the source.
+      const beeps: number[] = [];
+      const audio = await new OfflineAudioContext(1, 1, 48_000)
+        .decodeAudioData(data.buffer)
+        .catch(() => undefined);
+      if (audio) {
+        const sound = audio.getChannelData(0);
+        for (let index = 0; index < sound.length; index++) {
+          if (Math.abs(sound[index]!) < 0.2) continue;
+          beeps.push(index / audio.sampleRate);
+          index += audio.sampleRate / 2;
+        }
+      }
+      return { width, height, duration, frames, beeps, hasSound: audio !== undefined };
+    },
+    { base64: bytes.toString('base64'), at: times },
+  );
+}
+
+/** The middle of a frame, so rounding cannot give the neighbour. */
+const middleOf = (frame: number) => (frame + 0.5) / FPS;
+
+for (const name of ['frames.mp4', 'frames.webm']) {
+  const extension = name.split('.')[1];
+
+  test(`Precise cuts ${extension} exactly at the marks and keeps the sound in sync`, async ({
+    page,
+  }) => {
+    const clip = await trim(page, { name, mode: 'Precise', start: '5.4', end: '10.6' });
+    expect(clip.name).toBe(`frames-clip.${extension}`);
+    const seen = await look(page, clip.bytes, [0, 1, 64, 129].map(middleOf));
+    expect(seen.frames.map(({ number }) => number)).toEqual([135, 136, 199, 264]);
+    expect(seen.duration).toBeCloseTo(5.2, 1);
+    expect(seen).toMatchObject({ width: 320, height: 180 });
+    expectBeeps(seen.beeps, [0.6, 1.6, 2.6, 3.6, 4.6]);
+  });
+
+  test(`Fast copies ${extension} between keyframes without changing the picture`, async ({
+    page,
+  }) => {
+    const clip = await trim(page, { name, mode: 'Fast', start: '4.6', end: '11' });
+    const seen = await look(page, clip.bytes, [0, 1, 99, 100, 199].map(middleOf));
+    const source = await look(
+      page,
+      await readFile(fixture(name)),
+      [100, 101, 199, 200, 299].map(middleOf),
+    );
+    expect(seen.frames.map(({ number }) => number)).toEqual([100, 101, 199, 200, 299]);
+    expect(seen.frames).toEqual(source.frames);
+    expect(seen.duration).toBeCloseTo(8, 1);
+    // The last block of sound may end a little after the picture and bring the next beep with it.
+    const beeps = seen.beeps.filter((time) => time < 7.99);
+    expectBeeps(beeps, [0, 1, 2, 3, 4, 5, 6, 7]);
+  });
+}
+
+for (const mode of ['Precise', 'Fast'] as const) {
+  test(`${mode} keeps a phone video upright and does not invent sound`, async ({ page }) => {
+    const clip = await trim(page, { name: 'rotated-silent.mp4', mode, start: '4', end: '8' });
+    const seen = await look(page, clip.bytes, [0, 99].map(middleOf));
+    expect(seen).toMatchObject({ width: 180, height: 320, hasSound: false });
+    expect(seen.frames.map(({ number }) => number)).toEqual([100, 199]);
+  });
+}
+
+function expectBeeps(heard: number[], expected: number[]) {
+  expect(heard).toHaveLength(expected.length);
+  // Sound is cut in blocks of about 20 ms, and a shift below 60 ms is not noticeable.
+  for (const [index, time] of expected.entries()) {
+    expect(Math.abs(heard[index]! - time)).toBeLessThan(0.06);
+  }
+}

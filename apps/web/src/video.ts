@@ -1,8 +1,9 @@
 import type { VideoInfo } from '@video-editor/core';
 
-export type Video = VideoInfo & { name: string; url: string; ratio: number };
+export type Video = VideoInfo & { file: File; name: string; url: string; ratio: number };
 
 export const THUMBNAILS = 48;
+const MIN_DURATION = 1;
 
 const once = (target: EventTarget, name: string) =>
   new Promise<void>((resolve) => {
@@ -17,7 +18,7 @@ function createPlayer(url: string): HTMLVideoElement {
   return player;
 }
 
-/** Fails when the browser cannot play the file. The caller revokes `url`. */
+/** Fails when the browser cannot play the file or we cannot read it. The caller revokes `url`. */
 export async function openVideo(file: File): Promise<Video> {
   if (!file.type.startsWith('video/')) throw new Error('Not a video');
   const url = URL.createObjectURL(file);
@@ -29,28 +30,17 @@ export async function openVideo(file: File): Promise<Video> {
         throw new Error('The browser cannot play this file');
       }),
     ]);
-    if (player.duration === Infinity) {
-      // Screen recordings often come without a duration. Seeking to the end reveals it.
-      const known = once(player, 'durationchange');
-      player.currentTime = 1e9;
-      await Promise.race([known, new Promise((resolve) => setTimeout(resolve, 4000))]);
-    }
-    const { duration, videoWidth, videoHeight } = player;
-    if (!Number.isFinite(duration) || duration < 1 || videoWidth === 0) {
-      throw new Error('No picture or no duration');
-    }
-    return { name: file.name, url, duration, ratio: videoWidth / videoHeight, ...guess(duration) };
+    const { inspectVideo } = await import('@video-editor/engines');
+    const info = await inspectVideo(file);
+    const { videoWidth, videoHeight } = player;
+    if (videoWidth === 0 || info.duration < MIN_DURATION)
+      throw new Error('No picture, or too short');
+    return { ...info, file, name: file.name, url, ratio: videoWidth / videoHeight };
   } catch (error) {
     URL.revokeObjectURL(url);
     throw error;
   }
 }
-
-/** The browser does not tell the frame rate or the keyframes. Mediabunny will read them, see #3. */
-const guess = (duration: number) => ({
-  fps: 25,
-  keyframes: Array.from({ length: Math.ceil(duration / 4) }, (_, index) => index * 4),
-});
 
 /** Takes evenly spaced frames one by one and calls `onChange` after each. Returns a cancel function. */
 export function readThumbnails(

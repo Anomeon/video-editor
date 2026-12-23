@@ -1,8 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test as base, type Page } from '@playwright/test';
 
-// 20 seconds, 25 frames per second, the frame number is in the picture.
-// Until #3 the page invents the keyframes: one every 4 seconds.
+// 20 seconds, 25 frames per second, a keyframe every 4 seconds, see fixtures/README.md.
 const VIDEO = fileURLToPath(new URL('../../../fixtures/frames.webm', import.meta.url));
 const DURATION = 20;
 
@@ -25,6 +24,16 @@ const from = (page: Page) => page.getByRole('textbox', { name: 'Start' });
 const to = (page: Page) => page.getByRole('textbox', { name: 'End' });
 const playhead = (page: Page) => page.getByTestId('playhead');
 const cutButton = (page: Page) => button(page, /^Trim \d/);
+
+/** Short test clips are ready before the progress bar appears. This gives us time to look at it. */
+const makeEncoderSlow = (page: Page) =>
+  page.addInitScript(() => {
+    const { value: flush } = Object.getOwnPropertyDescriptor(VideoEncoder.prototype, 'flush')!;
+    VideoEncoder.prototype.flush = async function slowFlush() {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await Reflect.apply(flush, this, []);
+    };
+  });
 
 async function open(page: Page, address = '/') {
   await page.goto(address);
@@ -156,32 +165,69 @@ test('plays the video and the chosen clip', async ({ page }) => {
   await expect(button(page, 'Play')).toBeVisible();
 });
 
-test('shows progress, the result, and goes back to the marks', async ({ page }) => {
+test('shows progress, can be cancelled, and goes back to the marks', async ({ page }) => {
+  await makeEncoderSlow(page);
   await open(page);
   await setClip(page, '5', '10');
   await cutButton(page).click();
   await expect(page.getByRole('progressbar')).toBeVisible();
+  await button(page, 'Cancel').click();
+  await expectClip(page, '0:05.00', '0:10.00');
+
+  await cutButton(page).click();
   await expect(page.getByText('Clip ready, 0:05.00')).toBeVisible();
   // The result is a separate file: its time starts from zero.
   await expect(playhead(page)).toHaveText('0:00.00');
+  await page.keyboard.press('Space');
+  await expect(playhead(page)).toHaveText(/^0:00\.[1-9]/);
+  await button(page, 'Back to marks').click();
+  await expectClip(page, '0:05.00', '0:10.00');
+  await expect(playhead(page)).toHaveText('0:05.00');
+});
 
-  await button(page, 'Download').click();
-  await expect(page.getByText('This is a prototype: no file is created yet')).toBeVisible();
+test('says why a browser without an encoder cannot trim precisely', async ({ page }) => {
+  await page.addInitScript(() => {
+    VideoEncoder.isConfigSupported = async (config) => ({ config, supported: false });
+  });
+  await open(page);
+  await setClip(page, '5', '10');
+  await cutButton(page).click();
+  await expect(page.getByRole('alert')).toContainText('This browser cannot re-encode this file');
   await button(page, 'Back to marks').click();
   await expectClip(page, '0:05.00', '0:10.00');
 });
 
 test('a failure in Fast offers Precise and keeps the marks', async ({ page }) => {
-  await open(page, '/?fail=fast');
-  await setClip(page, '5', '10');
+  await open(page);
+  await setClip(page, '4', '8');
   await button(page, 'Fast').click();
+  // The disk stops answering, as if the file was moved. Then it comes back.
+  const restore = await page.evaluateHandle(() => {
+    const methods = ['slice', 'stream', 'arrayBuffer'] as const;
+    const originals = methods.map((name) => Object.getOwnPropertyDescriptor(Blob.prototype, name)!);
+    for (const name of methods) {
+      Object.defineProperty(Blob.prototype, name, {
+        configurable: true,
+        value() {
+          throw new DOMException('The file could not be read', 'NotReadableError');
+        },
+      });
+    }
+    return () => {
+      for (const [index, name] of methods.entries()) {
+        Object.defineProperty(Blob.prototype, name, originals[index]!);
+      }
+    };
+  });
   await cutButton(page).click();
   await expect(page.getByRole('alert')).toContainText('Could not trim the video');
+  await restore.evaluate((run) => run());
   await button(page, 'Trim precisely').click();
-  await expect(page.getByText('Clip ready, 0:05.00')).toBeVisible();
+  await expect(page.getByText('Clip ready, 0:04.00')).toBeVisible();
 });
 
 test('works from the keyboard alone', async ({ page }) => {
+  await makeEncoderSlow(page);
   await open(page);
   await setClip(page, '5', '10');
   await page.keyboard.press('Alt+Shift+ArrowRight');
