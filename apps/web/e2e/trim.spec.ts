@@ -30,10 +30,18 @@ async function trim(page: Page, { name, mode, start, end }: Job) {
 /** Plays the file in the page and reads the frame numbers and the beeps out of it. */
 async function look(page: Page, bytes: Buffer, times: number[]) {
   return page.evaluate(
-    async ({ base64, at }) => {
+    async ({ base64, at, frameLength }) => {
       const data = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
       const player = document.createElement('video');
       player.muted = true;
+      document.body.append(player);
+      // The time of the frame that is really on the screen. After a jump the old one may stay a while.
+      let shown = -1;
+      const onFrame: VideoFrameRequestCallback = (_now, { mediaTime }) => {
+        shown = mediaTime;
+        player.requestVideoFrameCallback(onFrame);
+      };
+      player.requestVideoFrameCallback(onFrame);
       player.src = URL.createObjectURL(new Blob([data]));
       await new Promise((resolve, reject) => {
         player.addEventListener('loadeddata', resolve, { once: true });
@@ -50,6 +58,11 @@ async function look(page: Page, bytes: Buffer, times: number[]) {
         });
         player.currentTime = time;
         await ready;
+        while (Math.abs(time - shown) > frameLength) {
+          await new Promise((resolve) => {
+            requestAnimationFrame(resolve);
+          });
+        }
         context.drawImage(player, 0, 0);
         // Ten squares, white is 1. In the rotated video they run down the left side.
         let number = 0;
@@ -77,9 +90,10 @@ async function look(page: Page, bytes: Buffer, times: number[]) {
           index += audio.sampleRate / 2;
         }
       }
+      player.remove();
       return { width, height, duration, frames, beeps, hasSound: audio !== undefined };
     },
-    { base64: bytes.toString('base64'), at: times },
+    { base64: bytes.toString('base64'), at: times, frameLength: 1 / FPS },
   );
 }
 
