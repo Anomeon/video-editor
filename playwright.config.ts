@@ -5,6 +5,7 @@ const url = 'http://localhost:4173';
 export default defineConfig({
   testDir: 'apps/web/e2e',
   outputDir: 'node_modules/.cache/playwright',
+  fullyParallel: true,
   forbidOnly: Boolean(process.env['CI']),
   // Regular Chrome: the bundled Chromium does not support every video format.
   projects: [{ name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome' } }],

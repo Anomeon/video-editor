@@ -1,6 +1,6 @@
 # Video editor
 
-Open a video, mark the start and the end, download the clip. Only the project skeleton exists so far, see the [plan](docs/plan.md). The [board](https://github.com/users/Anomeon/projects/1) shows what we are doing now.
+Open a video, mark the start and the end, download the clip. The interface works, but the trimming is still pretended and no file is created, see the [plan](docs/plan.md). The [board](https://github.com/users/Anomeon/projects/1) shows what we are doing now.
 
 ## Getting started
 

@@ -40,9 +40,10 @@ The [public board](https://github.com/users/Anomeon/projects/1) must always show
 ## Language
 
 - Reply to the developer in their language.
-- Russian is only for text that visitors of the site see.
-- Everything else in the project is in English: names in code, comments, `.md` files, test names, command descriptions, logs, error messages for developers, commit messages, issues and the board.
-- A test may contain Russian only when it looks for text on the site.
+- The project is in English: names in code, comments, `.md` files, test names, command descriptions, logs, error messages for developers, commit messages, issues and the board.
+- Text that visitors see lives only in `apps/web/src/locales`, one file per language. English (`en.ts`) is the default and always exists.
+- The dictionaries in that folder are the list of supported languages (`locale.tsx` there is the code that loads them). Add or change a text in all of them at once. Add a new language only when the user asks.
+- Other languages appear only in their own locale file, in the language's name in the switch, and in tests that check that language.
 
 ## Rules
 

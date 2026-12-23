@@ -185,6 +185,26 @@ If the nearest keyframe is far away, Fast shows how much the start will shift an
 
 **The cost.** We update the tools in `mise.toml` by hand.
 
+## D-14. Interface: Tailwind and components from shadcn
+
+**Status:** accepted on 2026-12-23.
+
+**We:** Tailwind for styles, Base UI for behavior (focus, keyboard, tooltips), and a few components copied from shadcn (the Mira style) into `apps/web/src/ui`. They are our code now: we keep only what we use and change it freely. The look is our own, dark only, with one bright color for the chosen clip.
+
+**Alternatives.** Our own styles from scratch: the first prototype looked generic and would need its own work on focus and keyboard. A ready-made library such as MUI: its look is harder to change.
+
+**The cost.** We carry fixes from shadcn over by hand. We do not depend on the `shadcn` package: it is a command line tool with 32 dependencies, and we need a few lines of its CSS.
+
+## D-15. English by default, Russian by choice, no translation library
+
+**Status:** accepted on 2026-12-23.
+
+**We:** one dictionary file per language in `apps/web/src/locales`. English is the main one, and TypeScript fails the check if another language misses an entry. The choice is remembered in the browser. We do not guess the language from browser settings. Numbers follow the language: `1:15.50` in English, `1:15,50` in Russian.
+
+**Alternative.** A library such as i18next. It adds plural rules, loading languages on demand and tools for translators. We have about 60 short texts and two languages, so we would not use any of that yet.
+
+**When to reconsider.** A third language, texts with plurals, or a translator who does not work with code.
+
 ## Not compared with other products
 
 The choice of axum, SQLite, SSE and mise rests only on common sense so far.
