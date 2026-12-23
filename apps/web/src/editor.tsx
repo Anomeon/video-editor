@@ -14,6 +14,7 @@ import {
 import { FolderOpen, Pause, Play } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { EditBar, ErrorBar, ExportBar, ResultBar } from './bars.tsx';
+import { loadEngine } from './engine.ts';
 import { LocaleSwitch, useLocale } from './locales/locale.tsx';
 import { OnKeyboard } from './main-button.tsx';
 import { ShortcutList, useShortcuts } from './shortcuts.tsx';
@@ -156,8 +157,8 @@ export function Editor({ video, notice, onOpen }: Props) {
     setStep('export');
     setProgress(undefined);
     try {
-      const { mediabunnyEngine } = await import('@video-editor/engines');
-      const trimmed = await mediabunnyEngine.trim({
+      const engine = await loadEngine();
+      const trimmed = await engine.trim({
         file: video.file,
         clip: target,
         mode: next,

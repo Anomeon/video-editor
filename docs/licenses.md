@@ -16,6 +16,7 @@ What we use, on what terms, and what follows from that. Checked on 2026-12-22 ag
 | `@ffmpeg/ffmpeg`, `@ffmpeg/util` | MIT | browser, a wrapper |
 | **`@ffmpeg/core`, `@ffmpeg/core-mt`** | **GPL-2.0-or-later** | browser, ffmpeg itself |
 | native ffmpeg | LGPL-2.1+ or GPL, depending on the build | our server |
+| Rust libraries in `server` | MIT, Apache-2.0, BSD-3-Clause, Unicode-3.0, enforced by `server/deny.toml` | our server |
 | React, Vite | MIT | interface and build |
 | Base UI (`@base-ui/react`) | MIT | browser, behavior of buttons, tooltips and popovers |
 | components in `apps/web/src/ui` | MIT | browser, copied from shadcn and trimmed |

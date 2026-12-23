@@ -6,6 +6,9 @@ osv-scanner = "2.8.0"
 betterleaks = "2.0.3"
 jactionlint = "2.7.2"
 shellcheck = "0.11.0"
+rust = { version = "1.100.1", components = "clippy,rustfmt" }
+cargo-deny = "0.22.3"
+"conda:ffmpeg" = "9.1.0"
 
 [env]
 _.path = ["node_modules/.bin"]
@@ -15,12 +18,20 @@ description = "First run: dependencies and the git hook"
 run = ["pnpm install --frozen-lockfile", "vp hooks enable"]
 
 [tasks.dev]
-description = "Start the project"
+description = "Start the project: the site and the server"
+depends = ["dev:*"]
+
+[tasks."dev:web"]
+description = "Only the site"
 run = "vp -C apps/web dev"
+
+[tasks."dev:server"]
+description = "Only the Rust server"
+run = "cargo run --manifest-path server/Cargo.toml"
 
 [tasks.fix]
 description = "Fix formatting and simple errors"
-run = "vp check --fix"
+run = ["vp check --fix", "cargo fmt --manifest-path server/Cargo.toml"]
 
 [tasks.check]
 description = "All checks, the same ones CI runs"
@@ -33,6 +44,20 @@ run = "vp check --deny-warnings --continue-on-error"
 [tasks."check:unit"]
 description = "Logic tests"
 run = "vp test run"
+
+[tasks."check:server"]
+description = "Rust: formatting, suspicious code, tests"
+dir = "server"
+run = [
+  "cargo fmt --check",
+  "cargo clippy --locked --all-targets -- --deny warnings",
+  "cargo test --locked --quiet",
+]
+
+[tasks."check:rust-dependencies"]
+description = "Rust: vulnerabilities, licenses and sources of libraries"
+dir = "server"
+run = "cargo-deny --locked check"
 
 [tasks."check:e2e"]
 description = "Build and scenarios in Chrome"

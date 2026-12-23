@@ -7,6 +7,7 @@ A website where you open a video, mark the start and the end, and download the c
 - `apps/web`: the React interface.
 - `packages/core`: trimming logic. Does not import React, the interface or the engines.
 - `packages/engines`: engines that do the trimming, all behind `TrimEngine` from `packages/core`.
+- `server`: the Rust server that trims with native ffmpeg. The browser reaches it through `/api`.
 - `fixtures`: test videos, described in `fixtures/README.md`.
 - `scripts`: project checks.
 - `docs/board.md`: how we use the progress board.
@@ -53,4 +54,5 @@ The [public board](https://github.com/users/Anomeon/projects/1) must always show
 - Before adding a dependency, explain why it is needed and check its license.
 - Do not lower `minimumReleaseAge` or allow install scripts without a human's approval.
 - Write logic together with its test.
-- Change `pnpm-lock.yaml` only by running pnpm, including when you resolve merge conflicts.
+- Change lockfiles only by running the package manager (pnpm, cargo), including when you resolve merge conflicts.
+- Cargo does not check the age of libraries. After changing `server/Cargo.lock`, make sure every new version is at least 7 days old, and pin an older one with `cargo update --precise` if not.

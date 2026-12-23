@@ -8,10 +8,18 @@ const FPS = 25;
 const fixture = (name: string) =>
   fileURLToPath(new URL(`../../../fixtures/${name}`, import.meta.url));
 
-type Job = { name: string; mode: 'Precise' | 'Hybrid' | 'Fast'; start: string; end: string };
+type Engine = 'mediabunny' | 'server';
+const ENGINES: Engine[] = ['mediabunny', 'server'];
+type Job = {
+  name: string;
+  mode: 'Precise' | 'Hybrid' | 'Fast';
+  start: string;
+  end: string;
+  engine?: Engine;
+};
 
-async function trim(page: Page, { name, mode, start, end }: Job) {
-  await page.goto('/');
+async function trim(page: Page, { name, mode, start, end, engine }: Job) {
+  await page.goto(engine === 'server' ? '/?engine=server' : '/');
   await page.getByLabel('Video file').setInputFiles(fixture(name));
   const from = page.getByRole('textbox', { name: 'Start' });
   const to = page.getByRole('textbox', { name: 'End' });
@@ -103,18 +111,6 @@ const middleOf = (frame: number) => (frame + 0.5) / FPS;
 for (const name of ['frames.mp4', 'frames.webm']) {
   const extension = name.split('.')[1];
 
-  test(`Precise cuts ${extension} exactly at the marks and keeps the sound in sync`, async ({
-    page,
-  }) => {
-    const clip = await trim(page, { name, mode: 'Precise', start: '5.4', end: '10.6' });
-    expect(clip.name).toBe(`frames-clip.${extension}`);
-    const seen = await look(page, clip.bytes, [0, 1, 64, 129].map(middleOf));
-    expect(seen.frames.map(({ number }) => number)).toEqual([135, 136, 199, 264]);
-    expect(seen.duration).toBeCloseTo(5.2, 1);
-    expect(seen).toMatchObject({ width: 320, height: 180 });
-    expectBeeps(seen.beeps, [0.6, 1.6, 2.6, 3.6, 4.6]);
-  });
-
   test(`Hybrid joins ${extension} at the keyframe and copies the rest`, async ({ page }) => {
     const clip = await trim(page, { name, mode: 'Hybrid', start: '5.4', end: '14.6' });
     // Around the join at frame 200, then back and forward again, as a viewer would jump.
@@ -132,30 +128,53 @@ for (const name of ['frames.mp4', 'frames.webm']) {
     expectBeeps(seen.beeps, [0.6, 1.6, 2.6, 3.6, 4.6, 5.6, 6.6, 7.6, 8.6]);
   });
 
-  test(`Fast copies ${extension} between keyframes without changing the picture`, async ({
-    page,
-  }) => {
-    const clip = await trim(page, { name, mode: 'Fast', start: '4.6', end: '11' });
-    const seen = await look(page, clip.bytes, [0, 1, 99, 100, 199].map(middleOf));
-    const source = await look(
+  for (const engine of ENGINES) {
+    test(`${engine}: Precise cuts ${extension} exactly at the marks and keeps the sound in sync`, async ({
       page,
-      await readFile(fixture(name)),
-      [100, 101, 199, 200, 299].map(middleOf),
-    );
-    expect(seen.frames.map(({ number }) => number)).toEqual([100, 101, 199, 200, 299]);
-    expect(seen.frames).toEqual(source.frames);
-    expect(seen.duration).toBeCloseTo(8, 1);
-    // The last block of sound may end a little after the picture and bring the next beep with it.
-    const beeps = seen.beeps.filter((time) => time < 7.99);
-    expectBeeps(beeps, [0, 1, 2, 3, 4, 5, 6, 7]);
-  });
+    }) => {
+      const clip = await trim(page, { engine, name, mode: 'Precise', start: '5.4', end: '10.6' });
+      expect(clip.name).toBe(`frames-clip.${extension}`);
+      const seen = await look(page, clip.bytes, [0, 1, 64, 129].map(middleOf));
+      expect(seen.frames.map(({ number }) => number)).toEqual([135, 136, 199, 264]);
+      expect(seen.duration).toBeCloseTo(5.2, 1);
+      expect(seen).toMatchObject({ width: 320, height: 180 });
+      expectBeeps(seen.beeps, [0.6, 1.6, 2.6, 3.6, 4.6]);
+    });
+
+    test(`${engine}: Fast copies ${extension} between keyframes without changing the picture`, async ({
+      page,
+    }) => {
+      const clip = await trim(page, { engine, name, mode: 'Fast', start: '4.6', end: '11' });
+      const seen = await look(page, clip.bytes, [0, 1, 99, 100, 199].map(middleOf));
+      const source = await look(
+        page,
+        await readFile(fixture(name)),
+        [100, 101, 199, 200, 299].map(middleOf),
+      );
+      expect(seen.frames.map(({ number }) => number)).toEqual([100, 101, 199, 200, 299]);
+      expect(seen.frames).toEqual(source.frames);
+      expect(seen.duration).toBeCloseTo(8, 1);
+      // The last block of sound may end a little after the picture and bring the next beep with it.
+      const beeps = seen.beeps.filter((time) => time < 7.99);
+      expectBeeps(beeps, [0, 1, 2, 3, 4, 5, 6, 7]);
+    });
+  }
 }
 
-for (const mode of ['Precise', 'Hybrid', 'Fast'] as const) {
+const SILENT: [Engine, Job['mode']][] = [
+  ['mediabunny', 'Precise'],
+  ['mediabunny', 'Hybrid'],
+  ['mediabunny', 'Fast'],
+  ['server', 'Precise'],
+  ['server', 'Fast'],
+];
+for (const [engine, mode] of SILENT) {
   // Hybrid starts between keyframes, so that there is a join.
   const [start, first] = mode === 'Hybrid' ? ['5', 125] : ['4', 100];
-  test(`${mode} keeps a phone video upright and does not invent sound`, async ({ page }) => {
-    const clip = await trim(page, { name: 'rotated-silent.mp4', mode, start, end: '12' });
+  test(`${engine}: ${mode} keeps a phone video upright and does not invent sound`, async ({
+    page,
+  }) => {
+    const clip = await trim(page, { engine, name: 'rotated-silent.mp4', mode, start, end: '12' });
     const last = 299 - first;
     const seen = await look(page, clip.bytes, [0, last].map(middleOf));
     expect(seen).toMatchObject({ width: 180, height: 320, hasSound: false });
