@@ -19,8 +19,9 @@ type Job = {
 };
 
 async function trim(page: Page, { name, mode, start, end, engine }: Job) {
-  await page.goto(engine === 'server' ? '/?engine=server' : '/');
+  await page.goto('/');
   await page.getByLabel('Video file').setInputFiles(fixture(name));
+  if (engine === 'server') await page.getByRole('button', { name: 'Rust server only' }).click();
   const from = page.getByRole('textbox', { name: 'Start' });
   const to = page.getByRole('textbox', { name: 'End' });
   await to.fill(end);

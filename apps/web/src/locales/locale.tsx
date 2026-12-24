@@ -51,6 +51,8 @@ type LocaleValue = {
   seconds: (seconds: number) => string;
   /** 1_848_058 → "1.8 MB" */
   fileSize: (bytes: number) => string;
+  /** 29.97003 → "29.97" */
+  number: (value: number) => string;
 };
 
 const LocaleContext = createContext<LocaleValue | undefined>(undefined);
@@ -73,6 +75,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     seconds: (seconds) => formatUnit(locale, seconds, 'second'),
     // Tiny clips still show 0.1, not zero.
     fileSize: (bytes) => formatUnit(locale, Math.max(0.1, bytes / 1e6), 'megabyte'),
+    number: (amount) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(amount),
   };
   return <LocaleContext value={value}>{children}</LocaleContext>;
 }

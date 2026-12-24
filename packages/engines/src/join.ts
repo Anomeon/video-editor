@@ -95,6 +95,12 @@ export async function join(job: Job): Promise<boolean> {
   return true;
 }
 
+/** Refuses a video whose copied frames cannot be joined with ones made by this browser. */
+export async function checkJoin(video: InputVideoTrack): Promise<void> {
+  const { config } = await readSource(video);
+  await checkEncoder(await encoderConfig(video, config, MIN_BITRATE));
+}
+
 type Source = Awaited<ReturnType<typeof readSource>>;
 
 async function readSource(video: InputVideoTrack) {
@@ -137,21 +143,34 @@ async function findCopied({ sink, settings }: Source, { start, end }: Range) {
   return { first, ...planCopy(times, end) };
 }
 
-/** Checks that the browser can make frames of the same kind as in the source. */
-async function prepareEncoder(video: InputVideoTrack, source: VideoDecoderConfig) {
-  const { averageBitrate } = await video.computePacketStats();
+/** Frames of the same kind as in the source. */
+async function encoderConfig(
+  video: InputVideoTrack,
+  source: VideoDecoderConfig,
+  bitrate: number,
+): Promise<VideoEncoderConfig> {
   const { bestGuessFrameRate } = await video.computeFrameRateMetrics();
-  const config: VideoEncoderConfig = {
+  return {
     codec: source.codec,
     width: source.codedWidth ?? 0,
     height: source.codedHeight ?? 0,
-    bitrate: Math.max(MIN_BITRATE, Math.round(averageBitrate * BITRATE_FACTOR)),
+    bitrate,
     framerate: bestGuessFrameRate,
     latencyMode: 'quality',
     ...(source.codec.startsWith('avc') && { avc: { format: 'avc' } }),
   };
+}
+
+async function checkEncoder(config: VideoEncoderConfig) {
   const { supported } = await VideoEncoder.isConfigSupported(config);
   if (!supported) throw new TrimRefusal('cannot-encode');
+}
+
+async function prepareEncoder(video: InputVideoTrack, source: VideoDecoderConfig) {
+  const { averageBitrate } = await video.computePacketStats();
+  const bitrate = Math.max(MIN_BITRATE, Math.round(averageBitrate * BITRATE_FACTOR));
+  const config = await encoderConfig(video, source, bitrate);
+  await checkEncoder(config);
   const samples = new VideoSampleSink(video);
 
   return async (range: Range, signal: AbortSignal, onProgress: (seconds: number) => void) => {

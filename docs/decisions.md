@@ -249,7 +249,7 @@ We use the last one. Strictly by the standard, `avc1` should keep settings only 
 
 - **One job, four requests:** upload the file, watch the progress (SSE), download the clip, delete the job. Cancelling is the same deletion: it stops ffmpeg and removes the files. A forgotten job is deleted after 10 minutes.
 - **The browser finds the frames.** It reads exact frame times with Mediabunny and sends those, so both engines cut at the same frame.
-- **The engine is chosen in the address,** `?engine=server`. It is a tool for developers and tests, not a setting for visitors.
+- **The engine is chosen on the screen,** see D-19. At first it was `?engine=server` in the address.
 - **The same ffmpeg for everyone.** Its version is fixed in `mise.toml`, not taken from the system.
 - **A simpler AAC search** (`-aac_coder fast`). With the default one ffmpeg 9.1 never finished on our own test video at 192 kbit/s.
 - **Hybrid is refused.** It works in the browser, and ffmpeg has no ready command for it.
@@ -257,6 +257,26 @@ We use the last one. Strictly by the standard, `avc1` should keep settings only 
 **The cost.** The whole file is uploaded even for a short clip. To run the project, a developer needs Rust.
 
 **When to reconsider.** Before the server is opened to the internet: ffmpeg has to be isolated first, see [security.md](security.md).
+
+## D-19. The screen shows the plan of the clip, and the engine trims by it
+
+**Status:** accepted on 2026-12-24.
+
+**What we do.** Under the buttons there is a table: what is in the original, what the clip will be, what is copied and what is re-encoded. The engine makes this plan (`TrimEngine.plan`), and in the browser it then trims with the codecs from the same plan. A test trims in every mode on both engines and compares the clip with what the table said.
+
+**Where to trim** is a switch with two positions:
+- **Browser + server**, the default. The browser does the work. The server gets the file only when the browser cannot re-encode it, and the screen says so before trimming.
+- **Rust server only**, to compare the engines.
+
+**The file is never uploaded silently.** If the browser started and broke on the way, we show an error instead of trying the server.
+
+**What the switch does not solve:**
+- a file the browser cannot play does not open at all, because the player and the thumbnails are the browser's own;
+- a file refused by Hybrid stays refused: the server has no Hybrid yet.
+
+**Known loss.** Precise turns 10-bit HDR into 8-bit H.264 on both engines. The table shows it. Whether the colors look right, we have not checked.
+
+**When to reconsider.** Before the first deployment: with no server the first position must become "browser only".
 
 ## Not compared with other products
 

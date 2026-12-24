@@ -35,8 +35,8 @@ const makeEncoderSlow = (page: Page) =>
     };
   });
 
-async function open(page: Page, address = '/') {
-  await page.goto(address);
+async function open(page: Page) {
+  await page.goto('/');
   await page.getByLabel('Video file').setInputFiles(VIDEO);
   await expect(page.getByRole('heading', { name: 'frames.webm' })).toBeVisible();
 }
@@ -183,18 +183,6 @@ test('shows progress, can be cancelled, and goes back to the marks', async ({ pa
   await button(page, 'Back to marks').click();
   await expectClip(page, '0:05.00', '0:10.00');
   await expect(playhead(page)).toHaveText('0:05.00');
-});
-
-test('says why a browser without an encoder cannot trim precisely', async ({ page }) => {
-  await page.addInitScript(() => {
-    VideoEncoder.isConfigSupported = async (config) => ({ config, supported: false });
-  });
-  await open(page);
-  await setClip(page, '5', '10');
-  await cutButton(page).click();
-  await expect(page.getByRole('alert')).toContainText('This browser cannot re-encode this file');
-  await button(page, 'Back to marks').click();
-  await expectClip(page, '0:05.00', '0:10.00');
 });
 
 test('a failure in Fast offers Precise and keeps the marks', async ({ page }) => {

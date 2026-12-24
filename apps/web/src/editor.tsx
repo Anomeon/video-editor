@@ -14,7 +14,8 @@ import {
 import { FolderOpen, Pause, Play } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { EditBar, ErrorBar, ExportBar, ResultBar } from './bars.tsx';
-import { loadEngine } from './engine.ts';
+import { Details } from './details.tsx';
+import { loadEngine, loadPlans, type EngineChoice, type Plans } from './engine.ts';
 import { LocaleSwitch, useLocale } from './locales/locale.tsx';
 import { OnKeyboard } from './main-button.tsx';
 import { ShortcutList, useShortcuts } from './shortcuts.tsx';
@@ -27,7 +28,13 @@ import { readThumbnails, type Video } from './video.ts';
 type Step = 'edit' | 'export' | 'error' | 'result';
 type Result = { url: string; name: string; size: number };
 type Edit = { marks: Range; mode: Mode };
-type Props = { video: Video; notice: ReactNode; onOpen: () => void };
+type Props = {
+  video: Video;
+  engine: EngineChoice;
+  notice: ReactNode;
+  onEngine: (engine: EngineChoice) => void;
+  onOpen: () => void;
+};
 
 /** Quicker exports never flash a progress bar. */
 const PROGRESS_DELAY = 500;
@@ -37,11 +44,12 @@ const isSame = (a: Edit, b: Edit) =>
   a.mode === b.mode && a.marks.start === b.marks.start && a.marks.end === b.marks.end;
 
 /** Everything after a video is open. Mounted anew for each video. */
-export function Editor({ video, notice, onOpen }: Props) {
+export function Editor({ video, engine, notice, onEngine, onOpen }: Props) {
   const locale = useLocale();
   const { text } = locale;
   const { duration, fps } = video;
   const [thumbnails, setThumbnails] = useState<HTMLCanvasElement[]>([]);
+  const [plans, setPlans] = useState<{ engine: EngineChoice; plans: Plans }>();
   const [marks, setMarks] = useState<Range>({ start: 0, end: duration });
   const [mode, setMode] = useState<Mode>('precise');
   const [step, setStep] = useState<Step>('edit');
@@ -64,6 +72,16 @@ export function Editor({ video, notice, onOpen }: Props) {
   const playerStart = watchable.start;
 
   useEffect(() => readThumbnails(video, setThumbnails), [video]);
+  useEffect(() => {
+    let isCurrent = true;
+    loadPlans(video.file, engine)
+      .then((loaded) => isCurrent && setPlans({ engine, plans: loaded }))
+      // Trimming may still work, and if not, it says why.
+      .catch((error: unknown) => console.warn('Could not plan the clip', error));
+    return () => {
+      isCurrent = false;
+    };
+  }, [video, engine]);
   useEffect(() => () => job.current?.abort(), []);
   useEffect(() => () => result && URL.revokeObjectURL(result.url), [result]);
 
@@ -157,8 +175,8 @@ export function Editor({ video, notice, onOpen }: Props) {
     setStep('export');
     setProgress(undefined);
     try {
-      const engine = await loadEngine();
-      const trimmed = await engine.trim({
+      const { trim } = await loadEngine(engine);
+      const trimmed = await trim({
         file: video.file,
         clip: target,
         mode: next,
@@ -341,6 +359,17 @@ export function Editor({ video, notice, onOpen }: Props) {
                 />
               )}
             </div>
+            <Details
+              video={video}
+              engine={engine}
+              // After a switch the old plans are about the other engine.
+              plans={plans?.engine === engine ? plans.plans : undefined}
+              mode={mode}
+              clip={clip}
+              clipSize={result?.size}
+              disabled={!editing}
+              onEngine={onEngine}
+            />
           </footer>
         </main>
       </OnKeyboard>

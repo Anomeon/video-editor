@@ -4,7 +4,8 @@ export const en = {
   decimal: '.',
 
   openTitle: 'Open a video',
-  openHint: 'Drop a file anywhere or choose one from your computer. It is never uploaded.',
+  openHint:
+    'Drop a file anywhere or choose one from your computer. It is uploaded only if your browser cannot trim it, and you will see that first.',
   openHintServer:
     'Drop a file anywhere or choose one from your computer. Trimming sends it to the server.',
   choose: 'Choose a video',
@@ -48,7 +49,8 @@ export const en = {
     unreadable: 'The file cannot be read. It may have been moved or changed.',
     'cannot-copy': 'This file cannot be copied without re-encoding, try Precise.',
     'cannot-join': 'This file cannot be copied in part, try Precise.',
-    'cannot-encode': 'This browser cannot re-encode this file.',
+    'no-hybrid': 'Hybrid does not work on the server yet, try Precise.',
+    'cannot-encode': 'This file cannot be re-encoded.',
     unexpected: 'Something went wrong on the way.',
   },
   marksKept: 'Your marks are kept.',
@@ -59,6 +61,31 @@ export const en = {
   readyFast: 'Same quality as the original',
   readyPrecise: 'Exactly at your marks',
   download: 'Download',
+
+  details: 'What happens to the video',
+  original: 'Original',
+  clip: 'Clip',
+  container: 'File',
+  picture: 'Picture',
+  sound: 'Sound',
+  noSound: 'none',
+  fps: (value: string) => `${value} fps`,
+  bits: (count: number) => `${count}-bit`,
+  channels: (count: number) =>
+    count === 1 ? 'mono' : count === 2 ? 'stereo' : `${count} channels`,
+  kilohertz: 'kHz',
+  copied: 'Copied, no quality loss',
+  reencoded: 'All re-encoded, small quality loss',
+  about: (size: string) => `≈ ${size}`,
+  sizeLater: 'size known after trimming',
+  reencodedPart: (time: string) => `First ${time} re-encoded, the rest copied`,
+  engine: 'Where to trim',
+  engineAuto: 'Browser + server',
+  engineServer: 'Rust server only',
+  inBrowser: 'Trimmed in this browser, the file is not uploaded',
+  onSpareServer: (size: string) =>
+    `This browser cannot do it, so the whole file is uploaded to the server (${size})`,
+  onServer: (size: string) => `Trimmed on the server, the whole file is uploaded (${size})`,
 
   shortcuts: 'Keyboard shortcuts',
   space: 'Space',
