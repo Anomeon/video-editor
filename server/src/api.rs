@@ -231,6 +231,33 @@ mod tests {
         assert!(wait(&app, &job).await.contains("failed"));
     }
 
+    /// Both files are fine for ffmpeg itself. It must not even try to read them here.
+    #[tokio::test]
+    async fn refuses_formats_that_the_site_does_not_open() {
+        let app = router(Limits::default());
+        let folder = tempfile::tempdir().unwrap();
+        for (name, codec) in [("raw.mov", "rawvideo"), ("list.nut", "libx264")] {
+            let path = folder.path().join(name);
+            let made = Command::new("ffmpeg")
+                .args([
+                    "-v",
+                    "error",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "testsrc=s=64x64:d=1:r=5",
+                ])
+                .args(["-c:v", codec])
+                .arg(&path)
+                .status()
+                .unwrap();
+            assert!(made.success(), "{name}");
+            let precise = "/api/jobs?start=0&end=1&mode=precise&container=mp4";
+            let job = upload(&app, precise, Body::from(std::fs::read(&path).unwrap())).await;
+            assert!(wait(&app, &job).await.contains("failed"), "{name}");
+        }
+    }
+
     #[tokio::test]
     async fn refuses_what_it_should_not_do() {
         let app = router(Limits {
