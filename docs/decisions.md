@@ -181,9 +181,25 @@ If the nearest keyframe is far away, Fast shows how much the start will shift an
 
 **We:** Dependabot. It is built into GitHub, needs one file and gives no third party access to the repository.
 
-**Alternative.** Renovate also updates `mise.toml`, but it is a separate app from another company with access to the code.
+**Alternative.** Renovate. It also understands `mise.toml`, so it would update Node, Rust and ffmpeg too.
 
-**The cost.** We update the tools in `mise.toml` by hand.
+**Our concerns about Renovate** (checked on 2026-12-24):
+- **Write access for another company.** The usual app is run by Mend. It [asks for the right](https://docs.renovatebot.com/security-and-permissions) to change code, pull requests and even the GitHub Actions workflows. If Mend is broken into, so are we. Our branch rules stop direct pushes to `main` and `dev`, but not new branches. Reading is not the problem: the repository is public.
+- **It would not warn about a hole in Node.** It checks known vulnerabilities [only for libraries](https://docs.renovatebot.com/configuration-options/#osvvulnerabilityalerts) from npm, crates.io and similar registries. A fixed Node looks like an ordinary new version and waits for the 7-day pause.
+
+It is still a normal choice: Vite, Angular and Astro have a Renovate config, Node.js and Playwright have a Dependabot one.
+
+**Ways to use Renovate with less trust:**
+
+| Way | What it gets | The price |
+|---|---|---|
+| Our own run in GitHub Actions | a token that stays with us | we keep it updated; it can run code from the repository |
+| The Forking Renovate app | cannot change our code, but still writes pull requests and issues | fewer features |
+| The usual Mend app | can change code and workflows | the least work |
+
+**The cost.** We update the tools in `mise.toml` by hand, and nothing warns us about vulnerabilities in them: Dependabot does not read that file, and our own check looks only at libraries.
+
+**When to reconsider.** Updating `mise.toml` by hand becomes a burden or gets forgotten. Then run Renovate ourselves, only for that file, and keep Dependabot for the rest.
 
 ## D-14. Interface: Tailwind and components from shadcn
 
