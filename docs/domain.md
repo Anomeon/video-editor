@@ -2,6 +2,7 @@
 
 We extend this file as we go. Markers:
 - **[source]** confirmed by the linked documentation or article;
+- **[measured]** we ran it ourselves, the text says where;
 - **[verify]** common knowledge that we have not yet tested on our own files.
 
 ## Container and codec
@@ -58,6 +59,35 @@ You cannot insert one keyframe at 12.5 s and append the rest unchanged:
 So the whole piece up to the next keyframe (12.5–16 s) is re-encoded, and everything from 16 s is copied. That is smart cut. The hard part is the join: the new piece must use compression parameters compatible with the old one.
 
 Another workaround is to keep the frames from 8 s and write "start showing at 12.5 s" into the file (an edit list, see below).
+
+## Who does the compressing: processor or video chip
+
+A video file can be read and compressed in two ways:
+
+- **Software**: an ordinary program on the processor. ffmpeg includes such encoders (`libx264`, `libx265`), so a server **does not need a graphics card**. It works on any machine, and the time depends on the number of cores.
+- **Hardware**: a separate block in the graphics card or chip. Usually much faster, but it exists only for some codecs.
+
+Reading and compressing are separate abilities: a device may play a format and still be unable to produce it.
+
+A site cannot reach either one directly. It can only ask for what the browser offers, so always ask first: `VideoDecoder.isConfigSupported()` and `VideoEncoder.isConfigSupported()`.
+
+Example, 10-bit HEVC (iPhone HDR) on an M1 Pro: **[measured]**
+
+| | Reads | Compresses |
+|---|---|---|
+| Chrome 159 | yes | no |
+| ffmpeg, Apple's hardware encoder | not tested | yes |
+| ffmpeg, processor only (`libx265`) | yes | yes |
+
+The price of the processor is time. 4 seconds of generated 1080p video, ffmpeg limited to two threads of an M1 Pro: **[measured]**
+
+| Encoder | Time |
+|---|---|
+| H.264, 8 bit, `libx264 -preset veryfast` | 1.4 s |
+| HEVC, 10 bit, `libx265 -preset ultrafast` | 7.4 s |
+| HEVC, 10 bit, `libx265 -preset veryfast` | 15.3 s |
+
+Cloud processors are different, so measure again there. Smart cut needs this only for the short part before the first keyframe.
 
 ## Traps
 
