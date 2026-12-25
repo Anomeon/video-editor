@@ -71,7 +71,7 @@ run = "knip"
 description = "Accidentally saved passwords and keys"
 run = [
   "git ls-files -z --cached --others --exclude-standard | xargs -0 betterleaks fs --redact",
-  "if git rev-parse -q --verify HEAD >/dev/null; then betterleaks git . --redact; fi",
+  "betterleaks git . --redact",
 ]
 
 [tasks."check:vulnerabilities"]
