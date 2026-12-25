@@ -71,7 +71,7 @@ run = "knip"
 description = "Accidentally saved passwords and keys"
 run = [
   "git ls-files -z --cached --others --exclude-standard | xargs -0 betterleaks fs --redact",
-  "if git rev-parse -q --verify HEAD >/dev/null; then betterleaks git . --redact; fi",
+  "betterleaks git . --redact",
 ]
 
 [tasks."check:vulnerabilities"]
@@ -86,6 +86,11 @@ run = "node scripts/check-vulnerabilities.ts --all"
 description = "GitHub Actions configuration"
 run = "jactionlint"
 
+# Only what takes seconds and works without the internet. The rest of `check` runs in the pull request.
 [tasks."pre-commit"]
-description = "Quick checks before a commit, run by the git hook"
-run = ["vp staged", "git diff --cached --unified=0 | betterleaks stdin --redact"]
+description = "Before a commit, run by the git hook: fix formatting, look for passwords, then quick checks"
+run = [
+  "vp staged", # `staged` in vite.config.ts
+  "git diff --cached --unified=0 | betterleaks stdin --redact",
+  { tasks = ["check:code", "check:unit", "check:unused", "check:ci", "check:server"] },
+]
