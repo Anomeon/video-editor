@@ -73,6 +73,8 @@ dev   ──●──●──●────┴────●──●──�
 
 - A branch is named after its issue: `7-timeline`.
 - Nobody pushes directly to `main` or `dev`. Changes arrive through a pull request with green CI.
+- CI checks a pull request already merged with its target, so nothing runs again after the merge. GitHub makes sure of it for `dev`: if `dev` has moved on, press **Update branch** and wait for CI. Update only the pull request that goes in next, not all of them.
+- `main` has no such rule: every release adds a merge commit that `dev` does not have, so `dev` would always look outdated. If an urgent fix gets into `main` while a release is open, run the release checks again.
 - Each pull request goes into `dev` as one commit (squash). `dev` goes into `main` as a regular merge commit, otherwise the branches drift apart.
 - Only work that can be deployed goes into `dev`, because everything in it ships together.
 - The last pull request for an issue says `Closes #<issue>` in its description, earlier ones say `Part of #<issue>`. The description becomes the squash commit message. GitHub closes the issue when the commit reaches `main`, which matches our definition of done.
