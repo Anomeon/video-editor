@@ -1,9 +1,15 @@
-import { INSIDE_FRAME, type Range } from './clip.ts';
+import { INSIDE_FRAME, type Mode, type Range } from './clip.ts';
 
 /** Seconds at the start of a Hybrid clip that have to be re-encoded: up to the first keyframe. */
 export function reencodedStart({ start, end }: Range, keyframes: readonly number[]): number {
   const first = keyframes.find((keyframe) => keyframe >= start - INSIDE_FRAME);
   return first === undefined || first >= end ? end - start : Math.max(0, first - start);
+}
+
+/** Hybrid without a keyframe inside the clip has nothing to copy, so it does the same as Precise. */
+export function effectiveMode(mode: Mode, clip: Range, keyframes: readonly number[]): Mode {
+  const isAll = reencodedStart(clip, keyframes) >= clip.end - clip.start;
+  return mode === 'hybrid' && isAll ? 'precise' : mode;
 }
 
 /**

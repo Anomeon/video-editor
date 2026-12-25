@@ -181,9 +181,25 @@ If the nearest keyframe is far away, Fast shows how much the start will shift an
 
 **We:** Dependabot. It is built into GitHub, needs one file and gives no third party access to the repository.
 
-**Alternative.** Renovate also updates `mise.toml`, but it is a separate app from another company with access to the code.
+**Alternative.** Renovate. It also understands `mise.toml`, so it would update Node, Rust and ffmpeg too.
 
-**The cost.** We update the tools in `mise.toml` by hand.
+**Our concerns about Renovate** (checked on 2026-12-24):
+- **Write access for another company.** The usual app is run by Mend. It [asks for the right](https://docs.renovatebot.com/security-and-permissions) to change code, pull requests and even the GitHub Actions workflows. If Mend is broken into, so are we. Our branch rules stop direct pushes to `main` and `dev`, but not new branches. Reading is not the problem: the repository is public.
+- **It would not warn about a hole in Node.** It checks known vulnerabilities [only for libraries](https://docs.renovatebot.com/configuration-options/#osvvulnerabilityalerts) from npm, crates.io and similar registries. A fixed Node looks like an ordinary new version and waits for the 7-day pause.
+
+It is still a normal choice: Vite, Angular and Astro have a Renovate config, Node.js and Playwright have a Dependabot one.
+
+**Ways to use Renovate with less trust:**
+
+| Way | What it gets | The price |
+|---|---|---|
+| Our own run in GitHub Actions | a token that stays with us | we keep it updated; it can run code from the repository |
+| The Forking Renovate app | cannot change our code, but still writes pull requests and issues | fewer features |
+| The usual Mend app | can change code and workflows | the least work |
+
+**The cost.** We update the tools in `mise.toml` by hand, and nothing warns us about vulnerabilities in them: Dependabot does not read that file, and our own check looks only at libraries.
+
+**When to reconsider.** Updating `mise.toml` by hand becomes a burden or gets forgotten. Then run Renovate ourselves, only for that file, and keep Dependabot for the rest.
 
 ## D-14. Interface: Tailwind and components from shadcn
 
@@ -249,7 +265,7 @@ We use the last one. Strictly by the standard, `avc1` should keep settings only 
 
 - **One job, four requests:** upload the file, watch the progress (SSE), download the clip, delete the job. Cancelling is the same deletion: it stops ffmpeg and removes the files. A forgotten job is deleted after 10 minutes.
 - **The browser finds the frames.** It reads exact frame times with Mediabunny and sends those, so both engines cut at the same frame.
-- **The engine is chosen in the address,** `?engine=server`. It is a tool for developers and tests, not a setting for visitors.
+- **The engine is chosen on the screen,** see D-19. At first it was `?engine=server` in the address.
 - **The same ffmpeg for everyone.** Its version is fixed in `mise.toml`, not taken from the system.
 - **A simpler AAC search** (`-aac_coder fast`). With the default one ffmpeg 9.1 never finished on our own test video at 192 kbit/s.
 - **Hybrid is refused.** It works in the browser, and ffmpeg has no ready command for it.
@@ -257,6 +273,26 @@ We use the last one. Strictly by the standard, `avc1` should keep settings only 
 **The cost.** The whole file is uploaded even for a short clip. To run the project, a developer needs Rust.
 
 **When to reconsider.** Before the server is opened to the internet: ffmpeg has to be isolated first, see [security.md](security.md).
+
+## D-19. The screen shows the plan of the clip, and the engine trims by it
+
+**Status:** accepted on 2026-12-24.
+
+**What we do.** Under the buttons there is a table: what is in the original, what the clip will be, what is copied and what is re-encoded. The engine makes this plan (`TrimEngine.plan`), and in the browser it then trims with the codecs from the same plan. A test trims in every mode on both engines and compares the clip with what the table said.
+
+**Where to trim** is a switch with two positions:
+- **Browser + server**, the default. The browser does the work. The server gets the file only when the browser cannot re-encode it, and the screen says so before trimming.
+- **Rust server only**, to compare the engines.
+
+**The file is never uploaded silently.** If the browser started and broke on the way, we show an error instead of trying the server.
+
+**What the switch does not solve:**
+- a file the browser cannot play does not open at all, because the player and the thumbnails are the browser's own;
+- a file refused by Hybrid stays refused: the server has no Hybrid yet.
+
+**Known loss.** Precise turns 10-bit HDR into 8-bit H.264 on both engines. The table shows it. Whether the colors look right, we have not checked.
+
+**When to reconsider.** Before the first deployment: with no server the first position must become "browser only".
 
 ## Not compared with other products
 

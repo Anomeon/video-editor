@@ -1,7 +1,7 @@
 import { CircleAlert, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Editor } from './editor.tsx';
-import { usesServer } from './engine.ts';
+import { readEngineChoice, saveEngineChoice, type EngineChoice } from './engine.ts';
 import { LocaleSwitch, useLocale } from './locales/locale.tsx';
 import { Button } from './ui/button.tsx';
 import { openVideo, type Video } from './video.ts';
@@ -9,6 +9,7 @@ import { openVideo, type Video } from './video.ts';
 export function App() {
   const { text } = useLocale();
   const [video, setVideo] = useState<Video>();
+  const [engine, setEngine] = useState(readEngineChoice);
   const [refused, setRefused] = useState<string>();
   const [loading, setLoading] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -51,6 +52,10 @@ export function App() {
       </Button>
     </div>
   );
+  const chooseEngine = (next: EngineChoice) => {
+    setEngine(next);
+    saveEngineChoice(next);
+  };
   const choose = () => input.current?.click();
 
   return (
@@ -72,7 +77,14 @@ export function App() {
         </div>
       )}
       {video ? (
-        <Editor key={video.url} video={video} notice={refusal} onOpen={choose} />
+        <Editor
+          key={video.url}
+          video={video}
+          engine={engine}
+          notice={refusal}
+          onEngine={chooseEngine}
+          onOpen={choose}
+        />
       ) : (
         <main className="relative flex min-h-svh flex-col items-center justify-center gap-7 bg-black p-6 text-center">
           <div className="absolute top-1.5 right-3">
@@ -82,7 +94,7 @@ export function App() {
           <div className="grid gap-2">
             <h1 className="text-2xl font-medium tracking-tight">{text.openTitle}</h1>
             <p className="max-w-xs text-sm text-pretty text-muted-foreground">
-              {usesServer ? text.openHintServer : text.openHint}
+              {engine === 'server' ? text.openHintServer : text.openHint}
             </p>
           </div>
           <Button

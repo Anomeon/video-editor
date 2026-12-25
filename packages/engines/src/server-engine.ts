@@ -1,5 +1,12 @@
-import { TrimRefusal, type RefusalReason, type TrimEngine } from '@video-editor/core';
-import { WEBM } from 'mediabunny';
+import {
+  TrimRefusal,
+  type MediaInfo,
+  type Mode,
+  type RefusalReason,
+  type TrimEngine,
+  type TrimPlan,
+} from '@video-editor/core';
+import { clipContainer, copiedCodecs, describe, ENCODED_BIT_DEPTH } from './describe.ts';
 import { toFrames, withVideo } from './open-input.ts';
 
 /** Answers of the server: `Created` in server/src/api.rs and `Status` in server/src/jobs.rs. */
@@ -16,14 +23,43 @@ const isStatus = (value: unknown): value is Status =>
     value['state'] === 'failed' ||
     (value['state'] === 'running' && typeof value['progress'] === 'number'));
 
+/** What ffmpeg is told to do, see `arguments` in server/src/ffmpeg.rs. */
+function planOnServer(source: MediaInfo, mode: Mode): TrimPlan {
+  if (mode === 'hybrid') throw new TrimRefusal('no-hybrid');
+  const { container, extension } = clipContainer(source);
+  const place = 'server';
+  if (mode === 'fast') {
+    copiedCodecs(source, extension, 'cannot-copy');
+    return { ...source, container, place };
+  }
+  const isWebm = extension === 'webm';
+  return {
+    place,
+    container,
+    picture: {
+      ...source.picture,
+      codec: isWebm ? 'vp9' : 'avc',
+      bitDepth: ENCODED_BIT_DEPTH,
+    },
+    // Opus always works at 48 kHz.
+    sound: source.sound && {
+      ...source.sound,
+      ...(isWebm ? { codec: 'opus', sampleRate: 48_000 } : { codec: 'aac' }),
+    },
+  };
+}
+
 /** Uploads the file to our Rust server, which trims it with native ffmpeg. */
 export const serverEngine: TrimEngine = {
+  plan: (file, mode) =>
+    withVideo(file, async (input, video) => planOnServer(await describe(input, video), mode)),
+
   trim: async ({ file, clip, mode, signal, onProgress }) => {
-    if (mode === 'hybrid') throw new TrimRefusal('cannot-join');
-    const { exact, extension } = await withVideo(file, async (input, video) => ({
-      exact: await toFrames(clip, video),
-      extension: (await input.getFormat()) === WEBM ? ('webm' as const) : ('mp4' as const),
-    }));
+    const { exact, extension } = await withVideo(file, async (input, video) => {
+      const source = await describe(input, video);
+      planOnServer(source, mode);
+      return { exact: await toFrames(clip, video), extension: clipContainer(source).extension };
+    });
 
     const query = new URLSearchParams({
       start: String(exact.start),

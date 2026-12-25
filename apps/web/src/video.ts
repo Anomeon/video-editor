@@ -1,6 +1,12 @@
-import type { VideoInfo } from '@video-editor/core';
+import type { MediaInfo, VideoInfo } from '@video-editor/core';
 
-export type Video = VideoInfo & { file: File; name: string; url: string; ratio: number };
+export type Video = VideoInfo & {
+  file: File;
+  name: string;
+  url: string;
+  ratio: number;
+  media: MediaInfo;
+};
 
 export const THUMBNAILS = 48;
 const MIN_DURATION = 1;

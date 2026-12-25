@@ -4,18 +4,22 @@ import {
   Conversion,
   Mp4OutputFormat,
   Output,
-  WEBM,
   WebMOutputFormat,
   type ConversionOptions,
 } from 'mediabunny';
 import { join } from './join.ts';
 import { toFrames, withVideo } from './open-input.ts';
+import { planInBrowser } from './plan-in-browser.ts';
 
 /** Trims in the browser with its own decoder and encoder. The file never leaves the computer. */
 export const mediabunnyEngine: TrimEngine = {
+  plan: (file, mode) => withVideo(file, (input, video) => planInBrowser(input, video, mode)),
+
   trim: ({ file, clip, mode, signal, onProgress }) =>
     withVideo(file, async (input, video) => {
-      const isWebm = (await input.getFormat()) === WEBM;
+      const plan = await planInBrowser(input, video, mode);
+      const { extension } = plan;
+      const isWebm = extension === 'webm';
       const target = new BufferTarget();
       const output = new Output({
         // The index goes first, so the clip starts playing before it is fully downloaded.
@@ -27,7 +31,7 @@ export const mediabunnyEngine: TrimEngine = {
         if (!target.buffer) throw new Error('Mediabunny finished without a file');
         return {
           file: new Blob([target.buffer], { type: isWebm ? 'video/webm' : 'video/mp4' }),
-          extension: isWebm ? ('webm' as const) : ('mp4' as const),
+          extension,
         };
       };
 
@@ -43,9 +47,18 @@ export const mediabunnyEngine: TrimEngine = {
         // No keyframe inside the clip, so there is nothing to copy. Re-encode all of it.
       }
 
+      const { picture, sound } =
+        mode === 'hybrid' ? await planInBrowser(input, video, 'precise') : plan;
       const cut: Cut =
         mode === 'fast' ? copy(clip, isWebm) : { trim: await toFrames(clip, video), copy: false };
-      const conversion = await Conversion.init({ input, output, tracks: 'primary', ...cut });
+      const conversion = await Conversion.init({
+        input,
+        output,
+        tracks: 'primary',
+        video: { codec: picture.codec },
+        ...(sound && { audio: { codec: sound.codec } }),
+        ...cut,
+      });
       // A discarded track means a clip without picture or sound.
       if (!conversion.isValid || conversion.discardedTracks.length > 0) {
         throw new TrimRefusal(mode === 'fast' ? 'cannot-copy' : 'cannot-encode');

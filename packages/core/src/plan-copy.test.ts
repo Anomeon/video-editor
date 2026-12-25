@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { planCopy, reencodedStart } from './plan-copy.ts';
+import { effectiveMode, planCopy, reencodedStart } from './plan-copy.ts';
 
 describe('planCopy', () => {
   it('copies everything when frames are stored in the order they are shown', () => {
@@ -34,5 +34,19 @@ describe('reencodedStart', () => {
   it('is the whole clip when there is no keyframe inside', () => {
     expect(reencodedStart({ start: 5, end: 7 }, [0, 4, 8])).toBe(2);
     expect(reencodedStart({ start: 13, end: 15 }, [0, 4, 8])).toBe(2);
+  });
+});
+
+describe('effectiveMode', () => {
+  const keyframes = [0, 4, 8];
+
+  it('turns Hybrid into Precise when there is no keyframe inside the clip', () => {
+    expect(effectiveMode('hybrid', { start: 5, end: 7 }, keyframes)).toBe('precise');
+    expect(effectiveMode('hybrid', { start: 5, end: 9 }, keyframes)).toBe('hybrid');
+  });
+
+  it('leaves the other modes alone', () => {
+    expect(effectiveMode('fast', { start: 5, end: 7 }, keyframes)).toBe('fast');
+    expect(effectiveMode('precise', { start: 5, end: 9 }, keyframes)).toBe('precise');
   });
 });
