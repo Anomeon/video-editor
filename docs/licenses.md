@@ -17,6 +17,13 @@ What we use, on what terms, and what follows from that. Checked on 2026-12-22 ag
 | **`@ffmpeg/core`, `@ffmpeg/core-mt`** | **GPL-2.0-or-later** | browser, ffmpeg itself |
 | native ffmpeg | LGPL-2.1+ or GPL, depending on the build | our server |
 | React, Vite | MIT | interface and build |
+| Base UI (`@base-ui/react`) | MIT | browser, behavior of buttons, tooltips and popovers |
+| components in `apps/web/src/ui` | MIT | browser, copied from shadcn and trimmed |
+| `cn` | MIT | browser, joins CSS classes |
+| `class-variance-authority` | Apache-2.0 | browser, button variants |
+| `lucide-react` | ISC | browser, icons |
+| Inter (`@fontsource-variable/inter`) | OFL-1.1 | browser, font |
+| Tailwind CSS, `tw-animate-css` | MIT | build |
 | TypeScript | Apache-2.0 | build |
 
 ## ffmpeg.wasm and the GPL

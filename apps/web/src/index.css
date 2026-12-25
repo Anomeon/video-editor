@@ -1,0 +1,62 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/inter';
+
+/* The interface is dark only. The components in ui/ came from shadcn and expect these variants. */
+@custom-variant dark (&:is(.dark *));
+@custom-variant data-open (&:where([data-open]));
+@custom-variant data-closed (&:where([data-closed]));
+@custom-variant data-horizontal (&:where([data-orientation='horizontal']));
+@custom-variant data-vertical (&:where([data-orientation='vertical']));
+
+:root {
+  color-scheme: dark;
+  --radius: 0.625rem;
+}
+
+@theme {
+  --font-sans: 'Inter Variable', sans-serif;
+  /* The only bright color on the screen: the chosen clip. */
+  --color-clip: oklch(0.86 0.17 92);
+  --color-background: #0f1011;
+  --color-foreground: #f7f8f8;
+  --color-card: #18191a;
+  --color-popover: #18191a;
+  --color-popover-foreground: oklch(0.985 0 0);
+  --color-primary: oklch(0.922 0 0);
+  --color-primary-foreground: oklch(0.205 0 0);
+  --color-secondary: #23252a;
+  --color-secondary-foreground: oklch(0.985 0 0);
+  --color-muted: #1f2022;
+  --color-muted-foreground: #969ba4;
+  --color-destructive: oklch(0.704 0.191 22.216);
+  --color-border: #2a2c31;
+  --color-input: oklch(1 0 0 / 15%);
+  --color-ring: #d0d6e0;
+}
+
+@theme inline {
+  --radius-xs: calc(var(--radius) * 0.4);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    letter-spacing: -0.006em;
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  /* ui/ components use the --secondary and --foreground variables directly. */
+  :root {
+    --secondary: var(--color-secondary);
+    --foreground: var(--color-foreground);
+  }
+}
