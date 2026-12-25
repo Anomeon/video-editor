@@ -1,9 +1,7 @@
 name: check
 
-on:
-  pull_request:
-  push:
-    branches: [main, dev]
+# Not after a merge: everything arrives through a pull request, and its check runs on the merged code.
+on: pull_request
 
 permissions:
   contents: read
