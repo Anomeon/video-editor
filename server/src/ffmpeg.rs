@@ -18,6 +18,14 @@ const INSIDE_FRAME: f64 = 0.001;
 /// Our times are rounded to it, and must not land before the keyframe.
 const MICROSECOND: f64 = 0.000_001;
 
+/// ffmpeg can open hundreds of formats, and each one is a place for a mistake. The site opens only
+/// these, so a file with anything else did not come from it.
+const FORMATS: &str = "mov,matroska,mpegts";
+const DECODERS: &str = "h264,hevc,vp8,vp9,av1,libdav1d,prores,\
+    aac,mp3,mp3float,opus,vorbis,flac,alac,ac3,eac3,dca,truehd,\
+    pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f32be,\
+    pcm_f64le,pcm_f64be,pcm_u8,pcm_s8,pcm_mulaw,pcm_alaw";
+
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
@@ -84,6 +92,8 @@ fn arguments(cut: &Cut, input: &Path, output: &Path) -> Vec<OsString> {
     add(&["-progress", "pipe:1", "-nostats"]);
     // A video can contain links. Only files on this disk may be read.
     add(&["-protocol_whitelist", "file"]);
+    add(&["-format_whitelist", FORMATS]);
+    add(&["-codec_whitelist", DECODERS]);
     add(&["-ss", &format!("{start:.6}"), "-i"]);
     list.push(input.into());
 

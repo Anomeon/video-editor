@@ -78,9 +78,26 @@ run = [
 description = "Serious vulnerabilities in what ships to the site"
 run = "node scripts/check-vulnerabilities.ts"
 
+[tasks."check:tools"]
+description = "Serious vulnerabilities in Node itself"
+run = "mise ls --current --json | node scripts/check-tools.ts"
+
 [tasks."audit"]
 description = "All known vulnerabilities, including development tools"
+depends = ["audit:*"]
+
+[tasks."audit:libraries"]
+description = "All known vulnerabilities in npm libraries"
 run = "node scripts/check-vulnerabilities.ts --all"
+
+[tasks."audit:rust-libraries"]
+description = "All known vulnerabilities in Rust libraries"
+dir = "server"
+run = "cargo-deny --locked check advisories"
+
+[tasks."audit:tools"]
+description = "All known vulnerabilities in Node, Rust, Cargo and ffmpeg"
+run = "mise ls --current --json | node scripts/check-tools.ts --all"
 
 [tasks."check:ci"]
 description = "GitHub Actions configuration"

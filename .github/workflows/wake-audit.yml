@@ -1,0 +1,31 @@
+# After 60 days without activity GitHub stops the daily audit and never starts it again by itself.
+# The first push after a break turns it on and runs it at once: a lot could be found meanwhile.
+name: wake-audit
+
+on: push
+
+permissions: {}
+
+concurrency:
+  group: wake-audit
+  cancel-in-progress: true
+
+jobs:
+  wake:
+    if: github.actor != 'dependabot[bot]' # it has no right to do this
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write # turn on and run the audit
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          state=$(gh api "repos/$GH_REPO/actions/workflows/audit.yml" --jq .state)
+          echo "The audit is $state"
+          # Somebody could turn it off on purpose, that is another state.
+          if [ "$state" = "disabled_inactivity" ]; then
+            gh workflow enable audit.yml
+            gh workflow run audit.yml
+          fi
