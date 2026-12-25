@@ -1,0 +1,7 @@
+{
+  // No "DOM": the logic must not know about the page. `Blob` and `AbortSignal` come from "node",
+  // they are the same in browsers.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "lib": ["ES2024"], "types": ["node"] },
+  "include": ["src"]
+}
