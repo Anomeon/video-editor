@@ -44,7 +44,7 @@ We want to start at 12.5 s, and the keyframes are at 8 and 16 s:
 
 - **Without re-encoding**, compressed data is simply copied (`-c copy`). You can only start at a keyframe.
 - **With re-encoding**, ffmpeg decodes from 8 s, drops the extra part and compresses again from 12.5 s.
-- **Smart cut** re-encodes the beginning and appends a copy of the rest. It is fragile: [there can be glitches at the join, and it does not work for every file](https://github.com/mifi/lossless-cut/issues/126).
+- **Smart cut**, our Hybrid mode, re-encodes the beginning and appends a copy of the rest. It is fragile: [there can be glitches at the join, and it does not work for every file](https://github.com/mifi/lossless-cut/issues/126).
 
 ## Can we just insert our own keyframe?
 

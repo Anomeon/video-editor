@@ -6,7 +6,7 @@
 
 A website: open a video, mark the start and the end, download the clip. One of three interchangeable engines does the trimming. You can switch between them and compare them on the same video.
 
-**Out of scope:** joining clips, effects, text, accounts, saved projects, mobile layout. Smart cut is only an experiment, see below.
+**Out of scope:** joining clips, effects, text, accounts, saved projects, mobile layout.
 
 **A failure even if everything runs:** the clip does not start where the interface said it would, or the export silently breaks the sound, rotation or duration.
 
@@ -81,13 +81,10 @@ The second engine. It comes before ffmpeg.wasm because Rust is part of the origi
 
 **Done when** both engines pass the same tests and appear in one table.
 
-### Smart cut experiment
-Re-encode only the edges of the clip and copy the middle: any frame, like Precise, at close to the speed of Fast. ffmpeg has no ready-made command for this, so the logic of what to copy, what to re-encode and how to join it would live in our Rust server.
+### Hybrid (smart cut)
+Re-encode only the start of the clip, up to the first keyframe, and copy the rest: any frame, like Precise, at close to the speed of Fast. It was planned for the Rust server, but Mediabunny gives access to separate compressed frames, so it works in the browser.
 
-- The main risk is the joins: if the re-encoded edges differ from the middle in encoding parameters, some players may stutter or break.
-- Start with a small test on real files, before any interface work.
-
-**Done when** we know on which files it works, and have decided whether it becomes a third mode. "No" is a valid result.
+The experiment succeeded, and Hybrid is the third mode. How it joins the parts and which files it refuses: D-17 in [decisions.md](decisions.md).
 
 ### ffmpeg.wasm and comparison
 - The third engine. It loads only when selected.

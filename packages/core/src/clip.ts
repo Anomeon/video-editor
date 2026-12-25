@@ -1,7 +1,10 @@
 import { snapToKeyframe } from './snap-to-keyframe.ts';
 
-/** Precise re-encodes and cuts at any frame, Fast copies and cuts only at keyframes. */
-export type Mode = 'precise' | 'fast';
+/**
+ * Precise re-encodes and cuts at any frame, Fast copies and cuts only at keyframes.
+ * Hybrid cuts at any frame, re-encodes up to the first keyframe and copies the rest.
+ */
+export type Mode = 'precise' | 'hybrid' | 'fast';
 export type Edge = 'start' | 'end';
 /** Times are in seconds. */
 export type Range = { start: number; end: number };
@@ -34,7 +37,7 @@ const endStops = (start: number, { duration, keyframes }: VideoInfo) => [
 
 /** The boundaries the clip really gets. The wanted marks are kept, so Precise can bring them back. */
 export function resolveClip(marks: Range, mode: Mode, video: VideoInfo): Range {
-  if (mode === 'precise') return marks;
+  if (mode !== 'fast') return marks;
   const start = nearest(marks.start, startStops(marks.end - MIN_CLIP + SAME, video));
   return { start, end: nearest(marks.end, endStops(start, video)) };
 }
@@ -71,7 +74,7 @@ export function stepEdge(
   mode: Mode,
   video: VideoInfo,
 ): Range {
-  if (mode === 'precise') {
+  if (mode !== 'fast') {
     return moveEdge(marks, edge, marks[edge] + direction * stepLength(big, video), mode, video);
   }
   const clip = resolveClip(marks, mode, video);
@@ -87,7 +90,7 @@ export function stepEdge(
 export function moveClip(time: number, length: number, mode: Mode, video: VideoInfo): Range {
   const { duration } = video;
   const target = clamp(time, 0, Math.max(0, duration - length));
-  if (mode === 'precise') {
+  if (mode !== 'fast') {
     const start = Math.max(0, Math.min(toFrame(target, video), duration - length));
     return { start, end: start + length };
   }
@@ -105,7 +108,7 @@ export function stepClip(
 ): Range {
   const clip = resolveClip(marks, mode, video);
   const length = clip.end - clip.start;
-  if (mode === 'precise') {
+  if (mode !== 'fast') {
     return moveClip(clip.start + direction * stepLength(big, video), length, mode, video);
   }
   const next = neighbour(video.keyframes, clip.start, direction);

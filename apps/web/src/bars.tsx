@@ -1,4 +1,10 @@
-import type { Edge, Mode, Range, RefusalReason } from '@video-editor/core';
+import {
+  reencodedStart,
+  type Edge,
+  type Mode,
+  type Range,
+  type RefusalReason,
+} from '@video-editor/core';
 import { cn } from 'cn';
 import { Check, CircleAlert, Pause, SquarePlay, Undo2 } from 'lucide-react';
 import { useLocale } from './locales/locale.tsx';
@@ -15,6 +21,7 @@ type EditBarProps = {
   marks: Range;
   clip: Range;
   mode: Mode;
+  keyframes: readonly number[];
   disabled: boolean;
   previewing: boolean;
   onEdge: (edge: Edge, time: number) => void;
@@ -26,7 +33,7 @@ type EditBarProps = {
 
 export function EditBar(props: EditBarProps) {
   const { text, time } = useLocale();
-  const { marks, clip, mode, disabled, previewing } = props;
+  const { marks, clip, mode, keyframes, disabled, previewing } = props;
   return (
     <div inert={disabled} className="flex flex-1 flex-wrap items-center gap-x-2 gap-y-2.5">
       <TimeField
@@ -55,7 +62,7 @@ export function EditBar(props: EditBarProps) {
         aria-live="polite"
         className="min-w-48 flex-1 px-2 text-[13px] leading-snug text-muted-foreground lg:text-right"
       >
-        <Hint marks={marks} clip={clip} mode={mode} onRestore={() => props.onMode('precise')} />
+        <Hint {...{ marks, clip, mode, keyframes }} onRestore={() => props.onMode('precise')} />
       </p>
       <ToggleGroup
         aria-label={text.mode}
@@ -63,10 +70,11 @@ export function EditBar(props: EditBarProps) {
         value={[mode]}
         onValueChange={([value]) => {
           // Pressing the chosen button again gives an empty list. One mode is always on.
-          if (value === 'precise' || value === 'fast') props.onMode(value);
+          if (value === 'precise' || value === 'hybrid' || value === 'fast') props.onMode(value);
         }}
       >
         <ToggleGroupItem value="precise">{text.precise}</ToggleGroupItem>
+        <ToggleGroupItem value="hybrid">{text.hybrid}</ToggleGroupItem>
         <ToggleGroupItem value="fast">{text.fast}</ToggleGroupItem>
       </ToggleGroup>
       <MainButton waiting={disabled} className={cn(BUTTON, 'max-sm:flex-1')} onClick={props.onCut}>
@@ -76,11 +84,26 @@ export function EditBar(props: EditBarProps) {
   );
 }
 
-type HintProps = { marks: Range; clip: Range; mode: Mode; onRestore: () => void };
+function HybridHint({ clip, keyframes }: { clip: Range; keyframes: readonly number[] }) {
+  const { text, seconds } = useLocale();
+  const reencoded = reencodedStart(clip, keyframes);
+  if (reencoded >= clip.end - clip.start) return text.hybridAllHint;
+  // Less than one digit after the point.
+  return reencoded < 0.05 ? text.hybridNoneHint : text.hybridHint(seconds(reencoded));
+}
 
-function Hint({ marks, clip, mode, onRestore }: HintProps) {
+type HintProps = {
+  marks: Range;
+  clip: Range;
+  mode: Mode;
+  keyframes: readonly number[];
+  onRestore: () => void;
+};
+
+function Hint({ marks, clip, mode, keyframes, onRestore }: HintProps) {
   const { text, seconds } = useLocale();
   if (mode === 'precise') return text.preciseHint;
+  if (mode === 'hybrid') return <HybridHint clip={clip} keyframes={keyframes} />;
   const start = clip.start - marks.start;
   const end = clip.end - marks.end;
   const shifts = [
@@ -139,7 +162,6 @@ type ErrorBarProps = {
 
 export function ErrorBar({ mode, failure, onBack, onRetry }: ErrorBarProps) {
   const { text } = useLocale();
-  const fast = mode === 'fast';
   return (
     <div role="alert" className="flex flex-1 flex-wrap items-center gap-2">
       <CircleAlert className="size-4 shrink-0 text-destructive" />
@@ -152,9 +174,9 @@ export function ErrorBar({ mode, failure, onBack, onRetry }: ErrorBarProps) {
       <Button variant="ghost" className={BUTTON} onClick={onBack}>
         {text.back}
       </Button>
-      {fast ? (
+      {mode !== 'precise' ? (
         <>
-          <Button variant="secondary" className={BUTTON} onClick={() => onRetry('fast')}>
+          <Button variant="secondary" className={BUTTON} onClick={() => onRetry(mode)}>
             {text.retry}
           </Button>
           <MainButton className={BUTTON} onClick={() => onRetry('precise')}>

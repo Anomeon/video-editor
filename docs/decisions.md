@@ -56,7 +56,7 @@ If the nearest keyframe is far away, Fast shows how much the start will shift an
 
 **The cost.** Two export paths and tests for both. We need a keyframe list, which Mediabunny reads in the browser.
 
-**Later.** Smart cut is not in the first version. We return to it if two modes are not enough.
+**Later.** Smart cut became the third mode, Hybrid, on 2026-12-23, see D-17.
 
 ## D-3. Preview with `<video>`, no canvas
 
@@ -218,6 +218,30 @@ If the nearest keyframe is far away, Fast shows how much the start will shift an
 **The cost.** The result is collected in memory. A 305 MB clip was fine, larger ones were not tested.
 
 **When to reconsider.** If large results fail, write them to disk part by part, which Mediabunny supports.
+
+## D-17. Hybrid: how a re-encoded start is joined with a copy
+
+**Status:** accepted on 2026-12-23.
+
+**What we do.** Re-encode from the mark to the first keyframe, copy everything after it. If the last frames need a frame after the end of the clip, they are re-encoded too. The sound is copied in one piece, without a join. If there is no keyframe inside the clip, all of it is re-encoded, and the interface says so before the export.
+
+**The join in H.264.** The two parts come from different encoders with different settings, and MP4 stores the settings once per file. We tried three ways:
+
+| Way | Chrome | macOS decoder |
+|---|---|---|
+| Settings only in the file header | breaks on a real video | breaks on a real video |
+| Also inside every keyframe, track type `avc3` | works | does not open |
+| Also inside every keyframe, track type `avc1` | works | works |
+
+We use the last one. Strictly by the standard, `avc1` should keep settings only in the header, so an unusual player may still fail. VP8 and VP9 keep the settings in every keyframe anyway.
+
+**Checked.** Copied frames are identical to the source. The joined clips play in Chrome, Firefox, VLC and the macOS decoder.
+
+**Refused, with a suggestion to use Precise:**
+- HEVC and AV1: they keep the settings in another way, and we have not tried them. HEVC is what an iPhone records by default.
+- Files described as full range of brightness, such as recordings made by Chrome's `MediaRecorder`. The browser encodes only the ordinary range, and the start of the clip would look brighter.
+
+**When to reconsider.** Users often meet a refusal, or a popular player breaks at the join. Then join on the server, with an encoder we can configure.
 
 ## Not compared with other products
 
