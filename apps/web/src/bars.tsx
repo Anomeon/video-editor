@@ -1,7 +1,6 @@
-import { type Edge, type Mode, type Range } from '@video-editor/core';
+import type { Edge, Mode, Range, RefusalReason } from '@video-editor/core';
 import { cn } from 'cn';
 import { Check, CircleAlert, Pause, SquarePlay, Undo2 } from 'lucide-react';
-import { useState } from 'react';
 import { useLocale } from './locales/locale.tsx';
 import { MainButton } from './main-button.tsx';
 import { TimeField } from './time-field.tsx';
@@ -104,9 +103,6 @@ function Hint({ marks, clip, mode, onRestore }: HintProps) {
           </Button>
         </>
       )}
-      {/* Keyframes are invented until Mediabunny reads the real ones, see #3. */}
-      {'. '}
-      {text.pretendLines}
     </>
   );
 }
@@ -133,9 +129,15 @@ export function ExportBar({ progress, onCancel }: { progress: number; onCancel: 
   );
 }
 
-type ErrorBarProps = { mode: Mode; onBack: () => void; onRetry: (mode: Mode) => void };
+type ErrorBarProps = {
+  mode: Mode;
+  /** Empty when the engine tried and something broke on the way. */
+  failure: RefusalReason | undefined;
+  onBack: () => void;
+  onRetry: (mode: Mode) => void;
+};
 
-export function ErrorBar({ mode, onBack, onRetry }: ErrorBarProps) {
+export function ErrorBar({ mode, failure, onBack, onRetry }: ErrorBarProps) {
   const { text } = useLocale();
   const fast = mode === 'fast';
   return (
@@ -144,7 +146,7 @@ export function ErrorBar({ mode, onBack, onRetry }: ErrorBarProps) {
       <p className="min-w-52 flex-1 text-[13px]">
         {text.failed}{' '}
         <span className="text-muted-foreground">
-          {fast ? text.failedFast : text.failedPrecise} {text.marksKept}
+          {text.failures[failure ?? 'unexpected']} {text.marksKept}
         </span>
       </p>
       <Button variant="ghost" className={BUTTON} onClick={onBack}>
@@ -168,24 +170,33 @@ export function ErrorBar({ mode, onBack, onRetry }: ErrorBarProps) {
   );
 }
 
-type ResultBarProps = { length: number; mode: Mode; onBack: () => void };
+type ResultBarProps = {
+  result: { url: string; name: string; size: number };
+  length: number;
+  mode: Mode;
+  onBack: () => void;
+};
 
-export function ResultBar({ length, mode, onBack }: ResultBarProps) {
-  const { text, time } = useLocale();
-  const [asked, setAsked] = useState(false);
-  const quality = mode === 'fast' ? text.readyFast : text.readyPrecise;
+export function ResultBar({ result, length, mode, onBack }: ResultBarProps) {
+  const { text, time, fileSize } = useLocale();
   return (
     <div className="flex flex-1 flex-wrap items-center gap-2">
       <Check className="size-4 shrink-0 text-clip" />
       <p aria-live="polite" className="min-w-52 flex-1 text-[13px]">
         {text.ready} {time(length)}{' '}
-        <span className="ml-1 text-muted-foreground">{asked ? text.noFile : quality}</span>
+        <span className="ml-1 text-muted-foreground">
+          {fileSize(result.size)}. {mode === 'fast' ? text.readyFast : text.readyPrecise}
+        </span>
       </p>
       <Button variant="ghost" className={BUTTON} onClick={onBack}>
         <Undo2 data-icon="inline-start" />
         {text.back}
       </Button>
-      <MainButton className={BUTTON} onClick={() => setAsked(true)}>
+      <MainButton
+        className={BUTTON}
+        nativeButton={false}
+        render={<a href={result.url} download={result.name} />}
+      >
         {text.download}
       </MainButton>
     </div>

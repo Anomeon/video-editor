@@ -62,12 +62,10 @@ The order below is the current intention. The [board](board.md) decides what is 
 
 **Done when** the project owner likes the screen.
 
-**What is still pretended:** the export (`apps/web/src/pretend-engine.ts`), the keyframes and the frame rate (`guess` in `apps/web/src/video.ts`). Mediabunny replaces all three.
-
 ### Mediabunny
 - Precise mode first, then Fast mode with keyframe lines.
 - Progress, cancellation, a clear refusal for unsupported files.
-- First of all, test copying from the middle of a file: the documentation is contradictory. If it does not work, Fast mode arrives with the Rust server.
+- Copying from the middle of a file works, checked on 2026-12-23: every copied frame is identical to the source, in MP4 and WebM.
 
 **Done when** the editor trims real videos locally, in both modes if copying works.
 
@@ -110,7 +108,7 @@ We check that:
 - cancelling really stops the work;
 - an unsupported file gets a clear refusal.
 
-We compare the result with the source frame by frame, using ffmpeg as the reference:
+Today the tests open the downloaded clip in Chrome's own player and read the frame numbers from the picture. With the Rust server we also compare the result with the source frame by frame, using ffmpeg as the reference:
 - copied frames must be identical after decoding (`framemd5`);
 - re-encoded frames cannot be identical, so we check that each one is the right frame and close enough to the source.
 

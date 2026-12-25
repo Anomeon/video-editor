@@ -33,6 +33,14 @@ function saveChoice(locale: Locale) {
   }
 }
 
+const formatUnit = (locale: Locale, value: number, unit: 'second' | 'megabyte') =>
+  new Intl.NumberFormat(locale, {
+    style: 'unit',
+    unit,
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(value);
+
 type LocaleValue = {
   locale: Locale;
   text: Text;
@@ -41,6 +49,8 @@ type LocaleValue = {
   time: (seconds: number) => string;
   /** 0.64 → "0.6 sec" */
   seconds: (seconds: number) => string;
+  /** 1_848_058 → "1.8 MB" */
+  fileSize: (bytes: number) => string;
 };
 
 const LocaleContext = createContext<LocaleValue | undefined>(undefined);
@@ -60,13 +70,9 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
       saveChoice(next);
     },
     time: (seconds) => formatTime(seconds, text.decimal),
-    seconds: (seconds) =>
-      new Intl.NumberFormat(locale, {
-        style: 'unit',
-        unit: 'second',
-        minimumFractionDigits: 1,
-        maximumFractionDigits: 1,
-      }).format(seconds),
+    seconds: (seconds) => formatUnit(locale, seconds, 'second'),
+    // Tiny clips still show 0.1, not zero.
+    fileSize: (bytes) => formatUnit(locale, Math.max(0.1, bytes / 1e6), 'megabyte'),
   };
   return <LocaleContext value={value}>{children}</LocaleContext>;
 }

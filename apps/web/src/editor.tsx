@@ -1,5 +1,7 @@
 import {
+  INSIDE_FRAME,
   moveClip,
+  TrimRefusal,
   moveEdge,
   resolveClip,
   stepClip,
@@ -7,13 +9,13 @@ import {
   type Edge,
   type Mode,
   type Range,
+  type RefusalReason,
 } from '@video-editor/core';
 import { FolderOpen, Pause, Play } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { EditBar, ErrorBar, ExportBar, ResultBar } from './bars.tsx';
 import { LocaleSwitch, useLocale } from './locales/locale.tsx';
 import { OnKeyboard } from './main-button.tsx';
-import { pretendToTrim } from './pretend-engine.ts';
 import { ShortcutList, useShortcuts } from './shortcuts.tsx';
 import { Timeline } from './timeline.tsx';
 import { Button } from './ui/button.tsx';
@@ -22,6 +24,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/t
 import { readThumbnails, type Video } from './video.ts';
 
 type Step = 'edit' | 'export' | 'error' | 'result';
+type Result = { url: string; name: string; size: number };
 type Edit = { marks: Range; mode: Mode };
 type Props = { video: Video; notice: ReactNode; onOpen: () => void };
 
@@ -44,6 +47,8 @@ export function Editor({ video, notice, onOpen }: Props) {
   const [progress, setProgress] = useState<number>();
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState<'video' | 'clip'>();
+  const [result, setResult] = useState<Result>();
+  const [failure, setFailure] = useState<RefusalReason>();
   const [view, zoomTo] = useZoom({ start: 0, end: duration });
   const player = useRef<HTMLVideoElement>(null);
   const history = useRef<Edit[]>([]);
@@ -53,15 +58,19 @@ export function Editor({ video, notice, onOpen }: Props) {
   const editing = step === 'edit';
   const whole = { start: 0, end: duration };
   /** The part that can be watched: after the export only the result is left. */
-  const watchable = step === 'result' ? clip : whole;
+  const watchable = result ? clip : whole;
+  /** The player shows the result itself, and there the clip starts at zero. */
+  const playerStart = watchable.start;
 
   useEffect(() => readThumbnails(video, setThumbnails), [video]);
   useEffect(() => () => job.current?.abort(), []);
+  useEffect(() => () => result && URL.revokeObjectURL(result.url), [result]);
 
   const showFrame = (at: number) => {
     setTime(at);
-    // A hair past the frame boundary, otherwise the browser may show the previous frame.
-    if (player.current) player.current.currentTime = Math.min(at + 0.001, duration - 0.01);
+    if (!player.current) return;
+    const last = watchable.end - playerStart - 0.01;
+    player.current.currentTime = Math.min(at - playerStart + INSIDE_FRAME, last);
   };
   const seek = (at: number) => showFrame(Math.min(watchable.end, Math.max(watchable.start, at)));
   const pause = () => {
@@ -116,8 +125,9 @@ export function Editor({ video, notice, onOpen }: Props) {
       const current = player.current;
       if (!current) return;
       if (!current.seeking) {
-        setTime(Math.min(current.currentTime, end));
-        if (current.ended || current.currentTime >= end - 0.01) {
+        const now = current.currentTime + playerStart;
+        setTime(Math.min(now, end));
+        if (current.ended || now >= end - 0.01) {
           current.pause();
           setTime(end);
           setPlaying(undefined);
@@ -127,38 +137,59 @@ export function Editor({ video, notice, onOpen }: Props) {
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
-  }, [playing, clip.end, watchable.end]);
+  }, [playing, clip.end, watchable.end, playerStart]);
 
   const cut = async (next: Mode) => {
     const target = resolveClip(marks, next, video);
     const controller = new AbortController();
     const { signal } = controller;
-    const startedAt = performance.now();
+    // The bar appears on time even if the engine has reported nothing yet.
+    let share = 0;
+    let isShown = false;
+    const delay = setTimeout(() => {
+      isShown = true;
+      setProgress(share);
+    }, PROGRESS_DELAY);
     job.current = controller;
     pause();
     setMode(next);
     setStep('export');
     setProgress(undefined);
     try {
-      await pretendToTrim({
+      const { mediabunnyEngine } = await import('@video-editor/engines');
+      const trimmed = await mediabunnyEngine.trim({
+        file: video.file,
+        clip: target,
         mode: next,
         signal,
-        onProgress: (share) => {
-          if (performance.now() - startedAt > PROGRESS_DELAY) setProgress(share);
+        onProgress: (reported) => {
+          share = reported;
+          if (isShown) setProgress(share);
         },
       });
       if (signal.aborted) return;
+      setResult({
+        url: URL.createObjectURL(trimmed.file),
+        name: `${video.name.replace(/\.[^.]+$/, '')}-clip.${trimmed.extension}`,
+        size: trimmed.file.size,
+      });
       setStep('result');
-      showFrame(target.start);
+      setTime(target.start);
       zoomTo(target);
-    } catch {
-      if (!signal.aborted) setStep('error');
+    } catch (error) {
+      if (signal.aborted) return;
+      console.warn('Trimming failed', error);
+      setFailure(error instanceof TrimRefusal ? error.reason : undefined);
+      setStep('error');
+    } finally {
+      clearTimeout(delay);
     }
   };
   const back = () => {
     job.current?.abort();
     pause();
-    if (step === 'result') zoomTo(whole);
+    if (result) zoomTo(whole);
+    setResult(undefined);
     setStep('edit');
     showFrame(clip.start);
   };
@@ -218,7 +249,7 @@ export function Editor({ video, notice, onOpen }: Props) {
             {notice}
             <video
               ref={player}
-              src={video.url}
+              src={result?.url ?? video.url}
               playsInline
               className="absolute inset-0 size-full object-contain"
               onLoadedData={() => showFrame(time)}
@@ -278,9 +309,19 @@ export function Editor({ video, notice, onOpen }: Props) {
             </div>
             <div className="mt-4 flex min-h-9.5 items-center">
               {step === 'error' ? (
-                <ErrorBar mode={mode} onBack={back} onRetry={(next) => void cut(next)} />
-              ) : step === 'result' ? (
-                <ResultBar length={clip.end - clip.start} mode={mode} onBack={back} />
+                <ErrorBar
+                  mode={mode}
+                  failure={failure}
+                  onBack={back}
+                  onRetry={(next) => void cut(next)}
+                />
+              ) : step === 'result' && result ? (
+                <ResultBar
+                  result={result}
+                  length={clip.end - clip.start}
+                  mode={mode}
+                  onBack={back}
+                />
               ) : step === 'export' && progress !== undefined ? (
                 <ExportBar progress={progress} onCancel={back} />
               ) : (

@@ -1,0 +1,10 @@
+{
+  "name": "@video-editor/engines",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@video-editor/core": "workspace:*",
+    "mediabunny": "^1.66.8"
+  }
+}

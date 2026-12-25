@@ -6,6 +6,8 @@ A website where you open a video, mark the start and the end, and download the c
 
 - `apps/web`: the React interface.
 - `packages/core`: trimming logic. Does not import React, the interface or the engines.
+- `packages/engines`: engines that do the trimming, all behind `TrimEngine` from `packages/core`.
+- `fixtures`: test videos, described in `fixtures/README.md`.
 - `scripts`: project checks.
 - `docs/board.md`: how we use the progress board.
 - `docs/plan.md`: steps and what each includes. Start here.

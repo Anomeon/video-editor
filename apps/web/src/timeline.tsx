@@ -32,6 +32,8 @@ type Drag = { what: Edge | 'playhead' | 'clip'; offset: number; from: number; le
 const EDGES = ['start', 'end'] as const;
 /** A press becomes a drag after this many pixels, so a plain click still seeks. */
 const DRAG_THRESHOLD = 5;
+/** Closer lines, as in an hour-long video, would hide the picture. The marks still snap. */
+const MIN_LINE_GAP = 6;
 
 export function Timeline(props: Props) {
   const { video, view, marks, clip, time, fast, state, progress } = props;
@@ -59,6 +61,7 @@ export function Timeline(props: Props) {
     const { left, width: size } = box.current!.getBoundingClientRect();
     return view.start + ((x - left) / size) * span;
   };
+  const showsLines = fast && editing && width / video.keyframes.length >= MIN_LINE_GAP;
   const snap = (at: number) => (fast && editing ? (snapToKeyframe(at, video.keyframes) ?? at) : at);
 
   const press = (event: PointerEvent<HTMLDivElement>) => {
@@ -171,8 +174,7 @@ export function Timeline(props: Props) {
             />
           </>
         )}
-        {fast &&
-          editing &&
+        {showsLines &&
           video.keyframes.map((keyframe) => (
             <i
               key={keyframe}
