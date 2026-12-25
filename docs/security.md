@@ -44,7 +44,7 @@ An exception covers one vulnerability and has a reason and an end date (`ignoreU
 - [ ] Deployment secrets are available only to the `main` branch.
 - [x] jactionlint checks the CI configuration.
 - [x] Betterleaks runs on commit and in CI.
-- [ ] `main` and `dev` are protected: nothing merges without a green `check`.
+- [x] `main` and `dev` are protected: nothing merges without a green `check`.
 - [ ] Two-factor login on GitHub. The account owner does this.
 
 ## With the first engines: the site
