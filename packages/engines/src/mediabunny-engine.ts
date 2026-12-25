@@ -2,16 +2,14 @@ import { INSIDE_FRAME, TrimRefusal, type Range, type TrimEngine } from '@video-e
 import {
   BufferTarget,
   Conversion,
-  EncodedPacketSink,
   Mp4OutputFormat,
   Output,
   WEBM,
   WebMOutputFormat,
   type ConversionOptions,
-  type InputVideoTrack,
 } from 'mediabunny';
 import { join } from './join.ts';
-import { withVideo } from './open-input.ts';
+import { toFrames, withVideo } from './open-input.ts';
 
 /** Trims in the browser with its own decoder and encoder. The file never leaves the computer. */
 export const mediabunnyEngine: TrimEngine = {
@@ -83,17 +81,5 @@ function copy({ start, end }: Range, isWebm: boolean): Cut {
     // WebM rounds times to a millisecond, and the last frame may seem to end too late.
     trim: { start, end: end + 2 * INSIDE_FRAME },
     copy: { ...copyOptions, boundaryPolicy: 'shrink' },
-  };
-}
-
-/** Starts with the frame the player shows at the start mark and ends before the one at the end mark. */
-async function toFrames({ start, end }: Range, video: InputVideoTrack): Promise<Range> {
-  const sink = new EncodedPacketSink(video);
-  const frameAt = async (time: number) =>
-    (await sink.getPacket(time + INSIDE_FRAME, { metadataOnly: true }))?.timestamp ?? time;
-  const videoEnd = await video.computeDuration();
-  return {
-    start: await frameAt(start),
-    end: end < videoEnd - INSIDE_FRAME ? await frameAt(end) : end,
   };
 }

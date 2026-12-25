@@ -76,7 +76,7 @@ The second engine. It comes before ffmpeg.wasm because Rust is part of the origi
 - Upload, export, progress, cancellation, download, automatic deletion.
 - Limits on size, time and concurrent exports.
 - ffmpeg is isolated because it parses other people's files, see [security.md](security.md). Required before the server is reachable from outside.
-- Checks: Clippy, rustfmt, cargo-deny. API types are generated from Rust.
+- Checks: Clippy, rustfmt, cargo-deny. The API has two small types, so the browser checks them by hand. When it grows, generate them from Rust.
 - An engine switch and a table with time, size and start shift, visible in developer mode. The table shows upload and trimming separately.
 
 **Done when** both engines pass the same tests and appear in one table.

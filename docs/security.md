@@ -59,12 +59,16 @@ An exception covers one vulnerability and has a reason and an end date (`ignoreU
 ffmpeg parses other people's files. This is the most dangerous part of the project.
 
 - [ ] ffmpeg runs in a separate container: no network, no administrator rights, a read-only file system except for the working folder.
-- [ ] Limits on memory, CPU, time and file size.
-- [ ] Arguments are passed as a list, not through a shell. We choose file names on disk ourselves.
-- [ ] ffmpeg reads only local files: a video can contain links to other addresses.
-- [ ] Result links cannot be guessed, and files are deleted automatically.
+- [x] Limits on file size, export time, exports at once and stored jobs.
+- [ ] Limits on memory and CPU.
+- [x] Arguments are passed as a list, not through a shell. We choose file names on disk ourselves.
+- [x] ffmpeg reads only local files: a video can contain links to other addresses.
+- [x] Result links cannot be guessed, and files are deleted automatically.
+- [x] Other sites cannot send files to the server: it accepts only a content type that needs its permission, and it never gives one.
+- [x] Until ffmpeg is isolated, the server listens only on the developer's own computer.
 - [ ] A request limit per address.
-- [ ] cargo-deny checks Rust dependencies, and we update ffmpeg when its vulnerabilities are announced.
+- [x] cargo-deny checks Rust dependencies: vulnerabilities, licenses, sources.
+- [ ] We update ffmpeg when its vulnerabilities are announced.
 
 ## Rule
 

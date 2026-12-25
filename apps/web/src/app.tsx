@@ -1,6 +1,7 @@
 import { CircleAlert, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Editor } from './editor.tsx';
+import { usesServer } from './engine.ts';
 import { LocaleSwitch, useLocale } from './locales/locale.tsx';
 import { Button } from './ui/button.tsx';
 import { openVideo, type Video } from './video.ts';
@@ -80,7 +81,9 @@ export function App() {
           {refusal}
           <div className="grid gap-2">
             <h1 className="text-2xl font-medium tracking-tight">{text.openTitle}</h1>
-            <p className="max-w-xs text-sm text-pretty text-muted-foreground">{text.openHint}</p>
+            <p className="max-w-xs text-sm text-pretty text-muted-foreground">
+              {usesServer ? text.openHintServer : text.openHint}
+            </p>
           </div>
           <Button
             size="lg"

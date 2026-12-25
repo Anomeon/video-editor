@@ -100,11 +100,11 @@ If the nearest keyframe is far away, Fast shows how much the start will shift an
 
 ## D-7. One machine and our own queue
 
-**Status:** proposed, applies to the server engine.
+**Status:** accepted on 2026-12-23, without SQLite.
 
 **What others do.** Kapwing has autoscaled clusters: standard, premium, GPU, canary. That is an answer to 100 thousand projects a day.
 
-**We:** differently. One server, a limit on concurrent exports, jobs in SQLite.
+**We:** differently. One server and a limit on concurrent exports. Jobs live in memory: their files are temporary, so there is nothing to restore after a restart.
 
 **When to reconsider.** The queue regularly waits longer than the export itself takes.
 
@@ -243,6 +243,21 @@ We use the last one. Strictly by the standard, `avc1` should keep settings only 
 
 **When to reconsider.** Users often meet a refusal, or a popular player breaks at the join. Then join on the server, with an encoder we can configure.
 
+## D-18. How the server engine works
+
+**Status:** accepted on 2026-12-23.
+
+- **One job, four requests:** upload the file, watch the progress (SSE), download the clip, delete the job. Cancelling is the same deletion: it stops ffmpeg and removes the files. A forgotten job is deleted after 10 minutes.
+- **The browser finds the frames.** It reads exact frame times with Mediabunny and sends those, so both engines cut at the same frame.
+- **The engine is chosen in the address,** `?engine=server`. It is a tool for developers and tests, not a setting for visitors.
+- **The same ffmpeg for everyone.** Its version is fixed in `mise.toml`, not taken from the system.
+- **A simpler AAC search** (`-aac_coder fast`). With the default one ffmpeg 9.1 never finished on our own test video at 192 kbit/s.
+- **Hybrid is refused.** It works in the browser, and ffmpeg has no ready command for it.
+
+**The cost.** The whole file is uploaded even for a short clip. To run the project, a developer needs Rust.
+
+**When to reconsider.** Before the server is opened to the internet: ffmpeg has to be isolated first, see [security.md](security.md).
+
 ## Not compared with other products
 
-The choice of axum, SQLite, SSE and mise rests only on common sense so far.
+The choice of axum, SSE and mise rests only on common sense so far.

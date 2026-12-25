@@ -11,6 +11,16 @@ updates:
     groups:
       dependencies:
         update-types: [minor, patch]
+  - package-ecosystem: cargo
+    directory: /server
+    target-branch: dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      dependencies:
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     target-branch: dev

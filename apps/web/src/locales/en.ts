@@ -5,6 +5,8 @@ export const en = {
 
   openTitle: 'Open a video',
   openHint: 'Drop a file anywhere or choose one from your computer. It is never uploaded.',
+  openHintServer:
+    'Drop a file anywhere or choose one from your computer. Trimming sends it to the server.',
   choose: 'Choose a video',
   opening: 'Opening…',
   openAnother: 'Open another video',
