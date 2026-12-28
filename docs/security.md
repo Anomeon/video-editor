@@ -51,7 +51,7 @@ An exception covers one vulnerability and has a reason and an end date (`ignoreU
 
 - [ ] CSP: code only from our own domain. WebAssembly will need a separate permission, `wasm-unsafe-eval`.
 - [ ] We serve ffmpeg.wasm ourselves, not from a CDN.
-- [ ] Page isolation headers (COOP, COEP): multithreaded ffmpeg.wasm needs them.
+- [ ] Page isolation headers (COOP, COEP): multithreaded ffmpeg.wasm needs them. What they cost: D-20 in [decisions.md](decisions.md).
 - [ ] The user's file name is shown only as text.
 
 ## With the server engine
