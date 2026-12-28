@@ -294,6 +294,27 @@ We use the last one. Strictly by the standard, `avc1` should keep settings only 
 
 **When to reconsider.** Before the first deployment: with no server the first position must become "browser only".
 
+## D-20. ffmpeg.wasm works in several threads
+
+**Status:** accepted on 2026-12-28. Not built yet, see issue #4.
+
+**What we do.** We use the multithreaded build, `@ffmpeg/core-mt`. By [its authors' estimate](https://ffmpegwasm.netlify.app/docs/faq) it is typically 2-4 times faster than the single-threaded one. We will measure it ourselves.
+
+**What it needs.** Threads share memory, and browsers give shared memory only to a page isolated from other sites. Otherwise a hostile page could use it to measure time precisely and read other people's data (the Spectre attack). Two headers isolate the page:
+
+```
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+**What we pay.** Pictures, scripts and frames from other sites load only if those sites allow it. Ads, embedded players, analytics and login through a popup may stop working. We have none of these and serve everything ourselves, so today it costs nothing.
+
+**Considered:**
+- **One thread.** No headers, but slower.
+- **`credentialless` instead of `require-corp`.** Softer: other sites do not have to allow anything, their files just come without cookies. Safari does not support it.
+
+**When to reconsider.** We need something from another site that breaks under these headers. Then isolate only the page with the editor, or go back to one thread.
+
 ## Not compared with other products
 
 The choice of axum, SSE and mise rests only on common sense so far.
